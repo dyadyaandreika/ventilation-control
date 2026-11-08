@@ -1,3 +1,4 @@
+#include <Arduino.h>
 #include <WiFi.h>
 #include <WebServer.h>
 #include <ESPmDNS.h>
@@ -8,29 +9,34 @@
 #include <OneWire.h>
 #include <DallasTemperature.h>
 #include <Preferences.h>
-#include <esp_arduino_version.h>   // можно и в самый верх, к остальным include
+#include <esp_arduino_version.h>
+#include <string.h>   // для memcpy в JoystickFilter
 
 // ======================================================
-//  СОВМЕСТИМОСТЬ ШИМ: core 2.x и core 3.x
+//  ПРОТОТИПЫ ФУНКЦИЙ (обязательно для PlatformIO/.cpp)
 // ======================================================
-#define FAN_PWM_CHANNEL 0
+int     mapJoystick(int value, int center, int minVal, int maxVal);
+void    calibrateJoystick();
+void    loadSensorNames();
+void    saveSensorName(int index, String name);
+void    toggleRelay(int relayNumber);
+void    setAllRelays(bool state);
+void    controlFan(int speedPercent);
+void    fanPwmSetup();
+void    fanPwmWrite(int duty);
+void    fanSpeedMenu();
+void    onButtonCallback(InputEventType et, EventButton& eb);
+void    readTemperatures();
+void    processJoystick();
+void    showMenu();
+void    handleSetName();
+void    handleAPI();
+void    handleRoot();
+void    handleOTAUpdateComplete();
+void    handleOTAUpdateUpload();
+void    taskCore0(void *pvParameters);
+void    taskCore1(void *pvParameters);
 
-void fanPwmSetup() {
-#if ESP_ARDUINO_VERSION_MAJOR >= 3
-    ledcAttach(PWM_FAN_PIN, 5000, 8);            // core 3.x
-#else
-    ledcSetup(FAN_PWM_CHANNEL, 5000, 8);         // core 2.x
-    ledcAttachPin(PWM_FAN_PIN, FAN_PWM_CHANNEL); // core 2.x
-#endif
-}
-
-void fanPwmWrite(int duty) {
-#if ESP_ARDUINO_VERSION_MAJOR >= 3
-    ledcWrite(PWM_FAN_PIN, duty);                // в 3.x пишем ПО ПИНУ
-#else
-    ledcWrite(FAN_PWM_CHANNEL, duty);            // в 2.x пишем ПО КАНАЛУ
-#endif
-}
 // ======================================================
 //  НАСТРОЙКИ
 // ======================================================
@@ -60,6 +66,29 @@ int fanSpeed = 0;
 bool relayStates[4] = {false, false, false, false};
 
 // ======================================================
+//  СОВМЕСТИМОСТЬ ШИМ: core 2.x и core 3.x
+//  (перенесено ПОСЛЕ определения PWM_FAN_PIN)
+// ======================================================
+#define FAN_PWM_CHANNEL 0
+
+void fanPwmSetup() {
+#if ESP_ARDUINO_VERSION_MAJOR >= 3
+    ledcAttach(PWM_FAN_PIN, 5000, 8);            // core 3.x
+#else
+    ledcSetup(FAN_PWM_CHANNEL, 5000, 8);         // core 2.x
+    ledcAttachPin(PWM_FAN_PIN, FAN_PWM_CHANNEL); // core 2.x
+#endif
+}
+
+void fanPwmWrite(int duty) {
+#if ESP_ARDUINO_VERSION_MAJOR >= 3
+    ledcWrite(PWM_FAN_PIN, duty);                // в 3.x пишем ПО ПИНУ
+#else
+    ledcWrite(FAN_PWM_CHANNEL, duty);            // в 2.x пишем ПО КАНАЛУ
+#endif
+}
+
+// ======================================================
 //  ХРАНЕНИЕ ИМЁН ДАТЧИКОВ
 // ======================================================
 Preferences preferences;
@@ -83,9 +112,9 @@ const unsigned long TEMP_INTERVAL = 2000;
 //  Медиана по 5 отсчётам: убирает одиночные выбросы,
 //  но НЕ добавляет ощутимой задержки (~90 мс)
 // ======================================================
-#define JOY_MEDIAN_WIN    5    // окно медианы (3 = мин. задержка, 7 = сильнее сглаживание)
-#define JOY_DEAD_ZONE     25   // процент мёртвой зоны (как в рабочей версии)
-#define JOY_FILTER_ENABLE 1    // 0 = фильтр выключен совсем (чистый analogRead)
+#define JOY_MEDIAN_WIN    5
+#define JOY_DEAD_ZONE     25
+#define JOY_FILTER_ENABLE 1
 
 class JoystickFilter {
 private:
@@ -101,11 +130,11 @@ public:
 
     int read(int pin) {
 #if JOY_FILTER_ENABLE == 0
-        return analogRead(pin);   // режим отладки: без фильтра
+        return analogRead(pin);
 #endif
         int raw = analogRead(pin);
 
-        if (!ready) {             // первое чтение — заполнить буфер
+        if (!ready) {
             for (int i = 0; i < JOY_MEDIAN_WIN; i++) buf[i] = raw;
             ready = true;
             return raw;
@@ -114,7 +143,6 @@ public:
         buf[idx] = raw;
         idx = (idx + 1) % JOY_MEDIAN_WIN;
 
-        // сортировка вставками 5 элементов + медиана
         int sorted[JOY_MEDIAN_WIN];
         memcpy(sorted, buf, sizeof(buf));
         for (int i = 1; i < JOY_MEDIAN_WIN; i++) {
@@ -503,9 +531,6 @@ int mapJoystick(int value, int center, int minVal, int maxVal) {
     return map(percent, -100, 100, 0, 100);
 }
 
-// ======================================================
-//  ⭐ АВТОКАЛИБРОВКА ДЖОЙСТИКА
-// ======================================================
 void calibrateJoystick() {
     Serial.println("Калибровка джойстика — НЕ ТРОГАЙТЕ РУЧКУ 1 сек...");
     lcd.clear();
@@ -524,15 +549,12 @@ void calibrateJoystick() {
     X_CENTER = sumX / samples;
     Y_CENTER = sumY / samples;
 
-    joyXFilter.reset();   // сбрасываем буфер фильтра под новый центр
+    joyXFilter.reset();
     joyYFilter.reset();
 
     Serial.printf("Готово. X_CENTER=%d, Y_CENTER=%d\n", X_CENTER, Y_CENTER);
 }
 
-// ======================================================
-//  РАБОТА С ИМЕНАМИ ДАТЧИКОВ (Preferences)
-// ======================================================
 void loadSensorNames() {
     preferences.begin("sensors", false);
     for (int i = 0; i < MAX_SENSORS; i++) {
@@ -558,9 +580,6 @@ void saveSensorName(int index, String name) {
     Serial.println(name);
 }
 
-// ======================================================
-//  УПРАВЛЕНИЕ РЕЛЕ
-// ======================================================
 void toggleRelay(int relayNumber) {
     if (relayNumber < 2 || relayNumber > 4) return;
     int pin;
@@ -590,9 +609,6 @@ void setAllRelays(bool state) {
     Serial.println(state ? "Все реле (2-4) ВКЛ" : "Все реле (2-4) ВЫКЛ");
 }
 
-// ======================================================
-//  УПРАВЛЕНИЕ ВЕНТИЛЯТОРОМ
-// ======================================================
 void controlFan(int speedPercent) {
     speedPercent = constrain(speedPercent, 0, 100);
     if (speedPercent > 0) {
@@ -611,9 +627,6 @@ void controlFan(int speedPercent) {
     }
 }
 
-// ======================================================
-//  ПОДМЕНЮ FAN SPEED
-// ======================================================
 void fanSpeedMenu() {
     bool exitMenu = false;
     lcd.clear();
@@ -629,7 +642,6 @@ void fanSpeedMenu() {
     unsigned long enterTime = millis();
     
     while (!exitMenu) {
-        // ⭐ Используем фильтрованные значения вместо raw analogRead
         int rawX = joyXFilter.read(JOY_X_PIN);
         int rawY = joyYFilter.read(JOY_Y_PIN);
         int xPos = mapJoystick(rawX, X_CENTER, X_MIN, X_MAX);
@@ -696,9 +708,6 @@ void fanSpeedMenu() {
     }
 }
 
-// ======================================================
-//  ОБРАБОТЧИК КНОПКИ
-// ======================================================
 void onButtonCallback(InputEventType et, EventButton& eb) {
     if (et == InputEventType::CLICKED) {
         webSW = true;
@@ -711,9 +720,6 @@ void onButtonCallback(InputEventType et, EventButton& eb) {
     }
 }
 
-// ======================================================
-//  ЧТЕНИЕ ТЕМПЕРАТУРЫ (ДВА ДАТЧИКА)
-// ======================================================
 void readTemperatures() {
     sensors.requestTemperatures();
     int found = 0;
@@ -742,11 +748,7 @@ void readTemperatures() {
     }
 }
 
-// ======================================================
-//  ОБРАБОТЧИК ДЖОЙСТИКА (с фильтрацией)
-// ======================================================
 void processJoystick() {
-    // ⭐ Используем фильтрованные значения
     int rawX = joyXFilter.read(JOY_X_PIN);
     int rawY = joyYFilter.read(JOY_Y_PIN);
     
@@ -807,9 +809,6 @@ void processJoystick() {
     }
 }
 
-// ======================================================
-//  МЕНЮ
-// ======================================================
 void showMenu() {
     lcd.clear();
     lcd.setCursor(0, 0);
@@ -834,9 +833,6 @@ void showMenu() {
     }
 }
 
-// ======================================================
-//  ВЕБ-СЕРВЕР
-// ======================================================
 void handleSetName() {
     if (server.hasArg("sensor") && server.hasArg("name")) {
         int sensorId = server.arg("sensor").toInt();
@@ -891,9 +887,6 @@ void handleRoot() {
     server.send(200, "text/html", html);
 }
 
-// ======================================================
-//  ИСПРАВЛЕННЫЙ OTA (Web)
-// ======================================================
 void handleOTAUpdateComplete() {
     server.sendHeader("Connection", "close");
     server.send(200, "application/json", "{\"success\":true, \"message\":\"Обновление успешно! Перезагрузка...\"}");
@@ -934,18 +927,14 @@ void handleOTAUpdateUpload() {
     }
 }
 
-// ======================================================
-//  ЗАДАЧА CORE 0 (Wi-Fi, Web, OTA)
-// ======================================================
 void taskCore0(void *pvParameters) {
     Serial.println("Core 0: Wi-Fi, WebServer, OTA запущен");
     
-    // ⭐ КРИТИЧЕСКИ ВАЖНО: объявляем сервис arduino на порту 3232
     if (!MDNS.begin(hostname)) {
         Serial.println("❌ Ошибка запуска mDNS!");
     } else {
         Serial.printf("✅ mDNS запущен, устройство доступно как %s.local\n", hostname);
-        MDNS.addService("arduino", "tcp", 3232);  // ← ЭТО РЕШАЕТ ПРОБЛЕМУ СЕТЕВОГО ПОРТА
+        MDNS.addService("arduino", "tcp", 3232);
         Serial.println("✅ mDNS: объявлен сервис arduino:3232 для Arduino IDE");
     }
     
@@ -1000,19 +989,15 @@ void taskCore0(void *pvParameters) {
     while (true) {
         ArduinoOTA.handle();
         server.handleClient();
-        vTaskDelay(1 / portTICK_PERIOD_MS);  // ← Важно для FreeRTOS
+        vTaskDelay(1 / portTICK_PERIOD_MS);
     }
 }
 
-// ======================================================
-//  ЗАДАЧА CORE 1 (LCD, Джойстик, Реле, ШИМ, Датчики)
-// ======================================================
 void taskCore1(void *pvParameters) {
     Serial.println("Core 1: LCD, Джойстик, Реле, ШИМ, 2xDS18B20 запущен");
     
-    // ⭐ Явно задаём разрешение АЦП (12 бит = 0-4095)
     analogReadResolution(12);
-    analogSetAttenuation(ADC_11db);  // Полный диапазон ~0-3.3V
+    analogSetAttenuation(ADC_11db);
     
     pinMode(LCD_BACKLIGHT, OUTPUT);
     digitalWrite(LCD_BACKLIGHT, HIGH);
@@ -1048,8 +1033,6 @@ void taskCore1(void *pvParameters) {
     }
     
     loadSensorNames();
-    
-    // ⭐ КАЛИБРОВКА ДЖОЙСТИКА ПЕРЕД НАЧАЛОМ РАБОТЫ
     calibrateJoystick();
     
     joystickButton.begin();
@@ -1074,13 +1057,10 @@ void taskCore1(void *pvParameters) {
         }
         
         joystickButton.update();
-        vTaskDelay(5 / portTICK_PERIOD_MS);  // ← Стабильнее чем delay(1)
+        vTaskDelay(5 / portTICK_PERIOD_MS);
     }
 }
 
-// ======================================================
-//  SETUP
-// ======================================================
 void setup() {
     Serial.begin(115200);
     delay(1000);
@@ -1091,7 +1071,7 @@ void setup() {
     Serial.println("========================================");
     
     WiFi.mode(WIFI_STA);
-    WiFi.setTxPower(WIFI_POWER_19_5dBm);  // Максимальная мощность для стабильности
+    WiFi.setTxPower(WIFI_POWER_19_5dBm);
     WiFi.begin(ssid, password);
     Serial.print("Подключение к ");
     Serial.print(ssid);
