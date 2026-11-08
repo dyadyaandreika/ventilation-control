@@ -11,7 +11,9 @@
 #include <Preferences.h>
 #include <esp_arduino_version.h>
 #include <string.h>   // для memcpy в JoystickFilter
-
+#ifndef FW_VERSION
+#define FW_VERSION "dev"
+#endif
 // ======================================================
 //  ПРОТОТИПЫ ФУНКЦИЙ (обязательно для PlatformIO/.cpp)
 // ======================================================
@@ -213,7 +215,7 @@ TaskHandle_t taskCore0Handle = NULL;
 TaskHandle_t taskCore1Handle = NULL;
 
 // ======================================================
-//  HTML (без изменений)
+//  HTML (ИСПРАВЛЕНО: убрана ошибка с data.fwVersion в глобальной области)
 // ======================================================
 const char index_html[] PROGMEM = R"rawliteral(
 <!DOCTYPE html>
@@ -346,7 +348,8 @@ const char index_html[] PROGMEM = R"rawliteral(
         
         <div class="footer">
             IP: <span id="ipAddress">REMOVED</span>
-            <br>Обновление: <span id="updateTime">0</span> мс
+            <br>Обновление: <span id="updateTime">0</span> мс<br>
+            <span id="fwVersion">-</span>
         </div>
     </div>
     <script>
@@ -507,6 +510,9 @@ const char index_html[] PROGMEM = R"rawliteral(
                                 sensorElements[i].el.className = 'sensor-item off';
                             }
                         }
+                    }
+                    if (data.fwVersion) {
+                        document.getElementById('fwVersion').textContent = data.fwVersion;
                     }
                 })
                 .catch(error => { console.error('Ошибка:', error); });
@@ -876,7 +882,8 @@ void handleAPI() {
     json += "\"sensorTemps\":[" + String(sensorTemps[0]) + "," + String(sensorTemps[1]) + "],";
     json += "\"sensorFound\":[" + String(sensorFound[0] ? "true" : "false") + "," + String(sensorFound[1] ? "true" : "false") + "],";
     json += "\"otaStatus\":\"" + String(otaRunning ? "OTA выполняется..." : "OTA: Готов") + "\",";
-    json += "\"updateTime\":" + String(millis() % 1000);
+    json += "\"updateTime\":" + String(millis() % 1000) + ",";
+    json += "\"fwVersion\":\"" + String(FW_VERSION) + "\"";
     json += "}";
     server.send(200, "application/json", json);
 }
@@ -1069,7 +1076,7 @@ void setup() {
     Serial.println("  УПРАВЛЕНИЕ ВЕНТИЛЯЦИЕЙ (DUAL CORE)");
     Serial.println("  v2.0 — Стабильный джойстик + OTA fix");
     Serial.println("========================================");
-    
+    Serial.printf("Версия прошивки: %s\n", FW_VERSION);
     WiFi.mode(WIFI_STA);
     WiFi.setTxPower(WIFI_POWER_19_5dBm);
     WiFi.begin(ssid, password);
