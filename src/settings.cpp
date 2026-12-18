@@ -1,8 +1,24 @@
 #include "settings.h"
 #include "pins.h"
-#include "secrets.h"
 #include <Preferences.h>
 #include <string.h>
+
+// Опциональный локальный файл с реальными значениями (в .gitignore).
+// Без него дефолты нейтральные: первый старт разворачивает точку доступа,
+// сеть и всё остальное настраиваются через веб-интерфейс.
+#if __has_include("secrets.h")
+#include "secrets.h"
+#else
+#define DEF_WIFI_SSID   ""
+#define DEF_WIFI_PASS   ""
+#define DEF_AP_SSID     "Ventilation-Setup"
+#define DEF_AP_PASS     "12345678"
+#define DEF_MQTT_SERVER ""
+#define DEF_MQTT_USER   ""
+#define DEF_MQTT_PASS   ""
+#define DEF_SYSLOG_IP   ""
+#define DEF_OTA_PASS    "changeme123"
+#endif
 
 static const uint16_t SETTINGS_VERSION = 1;
 static const char* NVS_NS = "vent";
@@ -69,7 +85,7 @@ void settingsDefaults(Settings& s) {
   s.ntp_interval_min = 60;
   strlcpy(s.timezone, "MSK-3", sizeof(s.timezone));
 
-  s.syslog_enabled = true;
+  s.syslog_enabled = (DEF_SYSLOG_IP[0] != '\0');
   strlcpy(s.syslog_ip, DEF_SYSLOG_IP, sizeof(s.syslog_ip));
   s.syslog_port = 514;
   s.log_level = LOG_BASIC;

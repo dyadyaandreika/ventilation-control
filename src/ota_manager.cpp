@@ -1,7 +1,12 @@
 #include "ota_manager.h"
 #include "settings.h"
-#include "secrets.h"
 #include "logger.h"
+
+#if __has_include("secrets.h")
+#include "secrets.h"
+#else
+#define DEF_OTA_PASS "changeme123"
+#endif
 #include <ArduinoOTA.h>
 #include <Update.h>
 #include <WiFi.h>

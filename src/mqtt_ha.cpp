@@ -406,6 +406,7 @@ void mqttTick() {
     if (mqtt.connected()) mqtt.disconnect();
     return;
   }
+  if (!mc.server[0]) return;   // брокер не задан — ждём настройки через веб
   if (WiFi.status() != WL_CONNECTED) return;
 
   if (!mqtt.connected()) {

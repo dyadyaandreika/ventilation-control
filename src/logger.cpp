@@ -39,6 +39,19 @@ static uint8_t severityToSyslog(uint8_t sev) {
   }
 }
 
+// обрезка буфера могла разрезать многобайтовый UTF-8 символ — убираем хвост
+static void utf8TrimTail(char* s) {
+  size_t l = strlen(s);
+  if (l == 0) return;
+  size_t i = l;
+  while (i > 0 && (s[i - 1] & 0xC0) == 0x80) i--;
+  if (i == 0) { s[0] = '\0'; return; }
+  unsigned char lead = (unsigned char)s[i - 1];
+  if (lead < 0x80) return;
+  int need = lead >= 0xF0 ? 4 : lead >= 0xE0 ? 3 : 2;
+  if ((int)(l - (i - 1)) < need) s[i - 1] = '\0';
+}
+
 void logMsg(uint8_t severity, const char* fmt, ...) {
   char msg[256];
   va_list args;
@@ -53,6 +66,7 @@ void logMsg(uint8_t severity, const char* fmt, ...) {
     e.ts = ts;
     e.sev = severity;
     strlcpy(e.text, msg, sizeof(e.text));
+    utf8TrimTail(e.text);
     ringHead = (ringHead + 1) % 60;
     if (ringCount < 60) ringCount++;
     portEXIT_CRITICAL(&ringMux);
