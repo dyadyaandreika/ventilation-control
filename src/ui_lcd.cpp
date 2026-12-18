@@ -129,6 +129,14 @@ void uiLcdShowMain() {
   lcd->setCursor(0, 0);
   lcd->print(">");
   lcd->print(menuItems[currentItem]);
+  bool bypass;
+  settingsLock();
+  bypass = cfg.service_bypass;
+  settingsUnlock();
+  if (bypass) {
+    lcd->setCursor(11, 0);
+    lcd->print("*SRV*");
+  }
   refreshLine1();
 }
 

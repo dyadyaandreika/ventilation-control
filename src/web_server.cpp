@@ -69,9 +69,11 @@ static void handleStatus() {
   settingsLock();
   uint8_t mode = cfg.mode;
   uint8_t limitsMode = cfg.limits_mode;
+  bool bypass = cfg.service_bypass;
   settingsUnlock();
   doc["mode"] = modeName(mode);
   doc["limitsMode"] = limitsMode;
+  doc["serviceBypass"] = bypass;
 
   JsonObject damper = doc["damper"].to<JsonObject>();
   damper["state"] = damperStateName();

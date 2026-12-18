@@ -13,6 +13,9 @@ body.terminal .badge { border-radius:0; }
 body.terminal .badge.ok { background:#fff; color:#000; }
 body.terminal .badge.warn { background:#000; color:#999; border:1px solid #666; }
 body.terminal .alarms { background:#000; border:1px solid #fff; color:#fff; border-radius:0; font-weight:bold; }
+body.terminal .bypass-banner { background:#fff; color:#000; border-radius:0; }
+body.terminal .row.bypass-on { background:#000; border:1px solid #fff; }
+body.terminal .row.bypass-on label { color:#fff; }
 body.terminal .sensor-item,body.terminal .fan-control,body.terminal .proc-card,body.terminal .relay-item,body.terminal .info-item,body.terminal .ota-section,body.terminal .group { background:#000; border:1px solid #777; border-radius:0; box-shadow:none; }
 body.terminal .sensor-item.off { border-color:#555; }
 body.terminal .relay-item { border-color:#555; }
@@ -85,6 +88,10 @@ h1 { font-size:20px; border-bottom:2px solid #00ff8844; padding-bottom:12px; mar
 .badge.ok { background:#00ff8822; color:#00ff88; }
 .badge.warn { background:#ffaa0022; color:#ffaa00; }
 .alarms { background:#ff444422; border:1px solid #ff4444; color:#ff8888; padding:8px; border-radius:8px; margin:8px 0; font-size:13px; text-align:left; }
+.bypass-banner { background:#ff4444; color:#fff; font-weight:bold; padding:8px; border-radius:8px; margin:8px 0; font-size:13px; animation:blink 1s step-start infinite; }
+@keyframes blink { 50% { opacity:0.35; } }
+.row.bypass-on { background:#ff444422; border:1px solid #ff4444; border-radius:6px; padding:4px 6px; }
+.row.bypass-on label { color:#ff8888; font-weight:bold; }
 .sensors-display { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:10px 0; }
 .sensor-item { background:#0a0a0a; padding:10px; border-radius:8px; border:1px solid #00ff8844; }
 .sensor-item .name { color:#ffaa00; font-size:12px; }
@@ -149,6 +156,7 @@ input[type=range] { width:100%; accent-color:#00ff88; }
 IP: <span id='ip'>__IP__</span> | <span id='time'>--</span> <span id='ntp' class='badge warn'>NTP</span> <span id='mqtt' class='badge warn'>MQTT</span><br>
 <span id='wifiWrap'><span id='wifi'>...</span> | </span>FW: <span id='fw'>-</span> | Режим: <span id='mode'>-</span> | RAM: <span id='heap' title='минимум с загрузки'>-</span> | Аптайм: <span id='up'>-</span>
 </div>
+<div id='bypassBanner' class='bypass-banner' style='display:none'><span class='em'>⚠️</span><span class='asc'>[!]</span> СЕРВИСНЫЙ РЕЖИМ — защиты нагрева отключены</div>
 <div id='alarms' class='alarms' style='display:none'></div>
 <div class='sensors-display'>
 <div class='sensor-item off' id='s0'><div class='name' id='srole0'>Датчик 1</div><div class='value' id='sval0'>--.-</div><div class='status' id='sst0'>°C</div></div>
@@ -255,6 +263,7 @@ document.getElementById('hBlock').textContent=d.heat.blocked?((T?'[!] ':'⛔ ')+
 const al=document.getElementById('alarms');
 if(d.alarms&&d.alarms.length){al.style.display='block';al.innerHTML=d.alarms.map(a=>(a.b?(T?'[!!] ':'⛔ '):(T?'[!] ':'⚠️ '))+a.t).join('<br>');}
 else al.style.display='none';
+document.getElementById('bypassBanner').style.display=d.serviceBypass?'block':'none';
 for(let i=0;i<2;i++){
 document.getElementById('srole'+i).textContent='Датчик '+(i+1)+' — '+d.sensorRoles[i];
 const el=document.getElementById('s'+i);
@@ -342,6 +351,10 @@ h1 { font-size:20px; border-bottom:2px solid #00ff8844; padding-bottom:12px; mar
 .row input[type=text],.row input[type=password],.row input[type=number],.row select { background:#1a1a2e; border:1px solid #00ff8844; color:#00ff88; padding:5px 8px; border-radius:6px; font-size:13px; width:190px; }
 .row input[type=checkbox] { width:18px; height:18px; accent-color:#00ff88; }
 .hint { font-size:11px; color:#8888aa; margin-top:6px; }
+.bypass-banner { background:#ff4444; color:#fff; font-weight:bold; padding:8px; border-radius:8px; margin:8px 0; font-size:13px; animation:blink 1s step-start infinite; }
+@keyframes blink { 50% { opacity:0.35; } }
+.row.bypass-on { background:#ff444422; border:1px solid #ff4444; border-radius:6px; padding:4px 6px; }
+.row.bypass-on label { color:#ff8888; font-weight:bold; }
 .btns { text-align:center; margin:15px 0; }
 .btns button { background:#00ff88; color:#0a0a0a; border:none; padding:10px 25px; border-radius:8px; font-size:15px; font-weight:bold; cursor:pointer; margin:4px; }
 .btns button.secondary { background:#00ff8833; color:#00ff88; border:1px solid #00ff88; }
@@ -363,6 +376,7 @@ a.back { color:#00ff88; text-decoration:none; font-size:13px; }
 <div class='container'>
 <a class='back' href='/'>← На главную</a>
 <h1><span class='em'>⚙️</span><span class='asc'>[CFG]</span> НАСТРОЙКИ СИСТЕМЫ</h1>
+<div id='bypassBanner' class='bypass-banner' style='display:none'><span class='em'>⚠️</span><span class='asc'>[!]</span> СЕРВИСНЫЙ РЕЖИМ — защиты нагрева отключены</div>
 
 <div class='group'><h2><span class='em'>📶</span><span class='asc'>[NET]</span> Сеть</h2>
 <div class='row'><label>Wi-Fi SSID</label><input type='text' id='wifi_ssid' maxlength='32'></div>
@@ -417,7 +431,7 @@ a.back { color:#00ff88; text-decoration:none; font-size:13px; }
 <div class='row'><label>Порог 2-й ступени ниже 1-й, °C</label><input type='number' step='0.5' id='stage2_delta'></div>
 <div class='row'><label>Предел перегрева выхода, °C</label><input type='number' step='0.5' id='overheat_limit'></div>
 <div class='row'><label>Выбег вентилятора после нагрева, с</label><input type='number' id='fan_runon_s' min='0' max='600'></div>
-<div class='row'><label>Сервисный обход блокировок</label><input type='checkbox' id='service_bypass'></div>
+<div class='row' id='bypassRow'><label>Сервисный обход блокировок</label><input type='checkbox' id='service_bypass' onchange='bypassMark()'></div>
 <div class='row'><label>Восстанавливать состояние после перезагрузки</label><input type='checkbox' id='restore_state'></div>
 <div class='row'><label>Детекция залипшего реле нагрева</label><input type='checkbox' id='stuck_detect_enabled'></div>
 <div class='row'><label>Защита от замораживания выхода</label><input type='checkbox' id='freeze_enabled'></div>
@@ -535,6 +549,7 @@ return rows;
 }
 const SEL=['sensor_role0','sensor_role1','relay_role0','relay_role1','relay_role2','relay_role3','limits_mode','log_level','ui_theme'];
 function previewTheme(v){document.body.classList.toggle('terminal',v=='1');}
+function bypassMark(){const on=document.getElementById('service_bypass').checked;document.getElementById('bypassRow').className='row'+(on?' bypass-on':'');document.getElementById('bypassBanner').style.display=on?'block':'none';}
 function gotifyTest(){toast('Отправка теста...');post({cmd:'gotify_test'}).then(r=>r.json()).then(res=>{if(res.success)toast('Gotify: доставлено (HTTP 200)');else toast('Gotify: '+(res.error||'ошибка'),true);}).catch(()=>toast('Ошибка сети',true));}
 function toast(t,err){const e=document.getElementById('toast');const T=document.body.classList.contains('terminal');e.textContent=t;e.style.background=T?(err?'#000':'#fff'):(err?'#ff4444':'#00ff88');e.style.color=T?(err?'#fff':'#000'):(err?'#fff':'#0a0a0a');e.style.border=T&&err?'1px solid #fff':'none';e.style.display='block';setTimeout(()=>e.style.display='none',3500);}
 function load(){
@@ -544,6 +559,7 @@ NUM.forEach(k=>{if(d[k]!==undefined)document.getElementById(k).value=d[k];});
 BOOL.forEach(k=>{if(d[k]!==undefined)document.getElementById(k).checked=!!d[k];});
 SEL.forEach(k=>{if(d[k]!==undefined)document.getElementById(k).value=d[k];});
 buildSched(d.sched);
+bypassMark();
 document.getElementById('api_token').value=tok();
 document.getElementById('apiTokenState').textContent=d.api_token_set?'установлен':'нет';
 }).catch(()=>toast('Ошибка загрузки настроек',true));
