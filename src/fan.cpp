@@ -35,14 +35,15 @@ void fanSet(int percent) {
   percent = constrain(percent, 0, 100);
   int powerIdx = relayIndexByRole(RELAY_FAN_POWER);
   if (percent > 0) {
-    if (powerIdx >= 0) relaySet(powerIdx, true);
-    delay(100);
+    if (powerIdx >= 0 && !relayGet(powerIdx)) {
+      relaySet(powerIdx, true);
+      delay(100);   // сначала питание вентилятора, потом ШИМ
+    }
     speed = percent;
     pwmWrite(map(speed, 0, 100, 0, 255));
   } else {
     speed = 0;
     pwmWrite(0);
-    delay(100);
     if (powerIdx >= 0) relaySet(powerIdx, false);
   }
 }

@@ -82,6 +82,9 @@ int alarmsCollect(AlarmItem* out, int maxItems) {
   if (statsFilterDue()) {
     n = add(out, n, maxItems, AL_FILTER, false, 0, "Замена фильтра: наработка %.0f ч (сброс в настройках)", statsFanHours());
   }
+  if (automationVregHot()) {
+    n = add(out, n, maxItems, AL_VREG_HOT, false, 0, "Перегрев стабилизатора — проверьте обдув блока");
+  }
 
   return n;
 }
@@ -104,6 +107,7 @@ const char* alarmLcdText(const AlarmItem& a) {
     case AL_NTP_NONE:     return "NTP NO SYNC";
     case AL_GOTIFY_CFG:   return "GOTIFY NO CFG";
     case AL_FILTER:       return "FILTER SERVICE";
+    case AL_VREG_HOT:     return "VREG HOT";
     default:              return "ERROR";
   }
 }

@@ -2,9 +2,10 @@ import os
 import subprocess
 from datetime import datetime
 
-Import("env")  # type: ignore  # переменную Import внедряет SCons при сборке
+Import("env")  # SCons/PlatformIO внедряет env при exec скрипта
 
-PROJECT_DIR = env["PROJECT_DIR"]  # type: ignore  # SCons exec без __file__
+PROJECT_DIR = env["PROJECT_DIR"]
+BUILD_NUM_FILE = os.path.join(PROJECT_DIR, "build_number.txt")
 
 
 def base_version():
@@ -15,21 +16,27 @@ def base_version():
         return "0.0.0"
 
 
-def build_number():
-    path = os.path.join(PROJECT_DIR, "build_number.txt")
-    n = 0
+def read_build_number():
     try:
-        with open(path, "r", encoding="utf-8") as f:
-            n = int(f.read().strip() or "0")
+        with open(BUILD_NUM_FILE, "r", encoding="utf-8") as f:
+            return int(f.read().strip() or "0")
     except Exception:
-        pass
-    n += 1
+        return 0
+
+
+# Прирост номера — сразу при загрузке скрипта (надёжно на любом количестве
+# прогонов SCons). Упавшая сборка лишь «пропускает» номер — сам номер всегда
+# уникален для каждого запуска, что и требует правило меняющейся версии.
+NEXT_NUM = read_build_number() + 1
+
+
+def _persist_build_number():
     try:
-        with open(path, "w", encoding="utf-8") as f:
-            f.write(str(n))
-    except Exception:
-        pass
-    return n
+        with open(BUILD_NUM_FILE, "w", encoding="utf-8") as f:
+            f.write(str(NEXT_NUM))
+        print("  [version] build %d" % NEXT_NUM)
+    except Exception as e:
+        print("  [version] ERROR записи build_number: %s" % e)
 
 
 def git_suffix():
@@ -47,14 +54,14 @@ def git_suffix():
 
 
 base = base_version()
-num = build_number()
-short = "%s-b%03d" % (base, num)
+short = "%s-b%03d" % (base, NEXT_NUM)
 full = short + git_suffix()
 ts = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
-# type: ignore — переменную env внедряет SCons при сборке
-env.Append(CPPDEFINES=[  # type: ignore
+env.Append(CPPDEFINES=[
     ("FW_VERSION", '\\"%s\\"' % full),
     ("FW_VERSION_SHORT", '\\"%s\\"' % short),
     ("FW_BUILD_TS", '\\"%s\\"' % ts),
 ])
+
+_persist_build_number()

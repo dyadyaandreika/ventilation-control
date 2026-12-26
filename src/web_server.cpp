@@ -43,14 +43,22 @@ static void handleStatus() {
   JsonArray temps = doc["temps"].to<JsonArray>();
   JsonArray found = doc["tempFound"].to<JsonArray>();
   JsonArray sroles = doc["sensorRoles"].to<JsonArray>();
+  JsonArray det = doc["det"].to<JsonArray>();   // найденные датчики: rom + роль
   for (int i = 0; i < MAX_SENSORS; i++) {
     temps.add(sensorTemp(i));
     found.add(sensorPresent(i));
-    uint8_t role;
-    settingsLock();
-    role = cfg.sensor_role[i];
-    settingsUnlock();
-    sroles.add(sensorRoleName(role));
+    sroles.add(sensorRoleName(sensorRoleFor(i)));
+    uint8_t rom[8];
+    sensorDetRom(i, rom);
+    if (rom[0]) {
+      JsonObject d = det.add<JsonObject>();
+      char hex[17];
+      snprintf(hex, sizeof(hex), "%02X%02X%02X%02X%02X%02X%02X%02X",
+               rom[0], rom[1], rom[2], rom[3], rom[4], rom[5], rom[6], rom[7]);
+      d["rom"] = hex;
+      d["role"] = sensorRoleFor(i);
+      d["i"] = i;
+    }
   }
   doc["sensorCount"] = sensorCount();
 
@@ -87,6 +95,24 @@ static void handleStatus() {
   const char* block = automationHeatBlockReason();
   heat["blocked"] = block ? block : "";
   doc["runon"] = automationRunon();
+  doc["purge"] = automationPurgeActive();
+  {
+    uint16_t ps;
+    settingsLock();
+    ps = cfg.purge_fan_speed;
+    settingsUnlock();
+    doc["purgeSpeed"] = ps;
+  }
+  doc["outletHold"] = automationOutletHold();
+  doc["vregHot"] = automationVregHot();
+  doc["winter"] = automationWinterActive();
+  {
+    uint8_t sm;
+    settingsLock();
+    sm = cfg.season_mode;
+    settingsUnlock();
+    doc["seasonMode"] = sm;
+  }
   doc["overheat"] = automationOverheat();
   doc["freeze"] = automationFreeze();
   doc["stuck"] = automationStuck();
@@ -94,14 +120,6 @@ static void handleStatus() {
   doc["heatHours"] = statsHeatHours();
   doc["filterDue"] = statsFilterDue();
   doc["mqtt"] = mqttConnected();
-
-  JsonObject enc = doc["enc"].to<JsonObject>();
-  enc["pos"] = encPosition();
-  enc["delta"] = encLastDelta();
-  enc["sw"] = encPressed();
-  enc["clk"] = encClkLevel();
-  enc["dt"] = encDtLevel();
-  enc["hits"] = encIsrHits();
 
   doc["ota"] = otaBusy() ? "OTA выполняется..." : "OTA: Готов";
   doc["fw"] = FW_VERSION;
@@ -116,6 +134,13 @@ static void handleStatus() {
   doc["uptime"] = millis() / 1000;
   doc["heap"] = ESP.getFreeHeap();
   doc["heapMin"] = ESP.getMinFreeHeap();
+
+  // ROM-адреса датчиков (16 hex + NUL)
+  for (int i = 0; i < MAX_SENSORS; i++) {
+    char rom[17];
+    sensorRomString(i, rom, sizeof(rom));
+    doc["rom" + String(i)] = rom;
+  }
 
   JsonArray alarms = doc["alarms"].to<JsonArray>();
   AlarmItem alarmList[12];
@@ -188,8 +213,31 @@ static void handleSettingsGet() {
   doc["ap_pass"] = cfg.ap_pass;
   doc["lcd_enabled"] = cfg.lcd_enabled;
   doc["sensors_enabled"] = cfg.sensors_enabled;
-  doc["sensor_role0"] = cfg.sensor_role[0];
-  doc["sensor_role1"] = cfg.sensor_role[1];
+  doc["season_mode"] = cfg.season_mode;
+  doc["season_winter"] = cfg.season_winter;
+  doc["winter_on_temp"] = cfg.winter_on_temp;
+  doc["winter_off_temp"] = cfg.winter_off_temp;
+  doc["purge_fan_speed"] = cfg.purge_fan_speed;
+  doc["outlet_control_enabled"] = cfg.outlet_control_enabled;
+  doc["outlet_min_temp"] = cfg.outlet_min_temp;
+  doc["outlet_max_temp"] = cfg.outlet_max_temp;
+  doc["smart_purge_enabled"] = cfg.smart_purge_enabled;
+  doc["purge_delta_temp"] = cfg.purge_delta_temp;
+  doc["vreg_alarm_enabled"] = cfg.vreg_alarm_enabled;
+  doc["vreg_alarm_temp"] = cfg.vreg_alarm_temp;
+  doc["notify_purge"] = cfg.notify_purge;
+  doc["sensor_role0"] = cfg.bind_role[0];
+  doc["sensor_role1"] = cfg.bind_role[1];
+  doc["sensor_role2"] = cfg.bind_role[2];
+  JsonArray binds = doc["binds"].to<JsonArray>();
+  for (int i = 0; i < MAX_SENSORS; i++) {
+    char hex[17] = "";
+    sensorRomString(i, hex, sizeof(hex));
+    if (strcmp(hex, "none") == 0) continue;
+    JsonObject b = binds.add<JsonObject>();
+    b["rom"] = hex;
+    b["role"] = cfg.bind_role[i];
+  }
   for (int i = 0; i < RELAY_COUNT; i++) {
     char key[16];
     snprintf(key, sizeof(key), "relay_role%d", i);
@@ -202,6 +250,7 @@ static void handleSettingsGet() {
   doc["restore_state"] = cfg.restore_state;
   doc["sensor_offset0"] = cfg.sensor_offset[0];
   doc["sensor_offset1"] = cfg.sensor_offset[1];
+  doc["sensor_offset2"] = cfg.sensor3_offset;
   doc["lcd_backlight_timeout_s"] = cfg.lcd_backlight_timeout_s;
   doc["stuck_detect_enabled"] = cfg.stuck_detect_enabled;
   doc["freeze_enabled"] = cfg.freeze_enabled;
@@ -308,20 +357,34 @@ static void handleSettingsPost() {
   putStr("ap_pass", cfg.ap_pass, sizeof(cfg.ap_pass));
   putBool("lcd_enabled", cfg.lcd_enabled);
   putBool("sensors_enabled", cfg.sensors_enabled);
-  putU8("sensor_role0", cfg.sensor_role[0], 0, 2);
-  putU8("sensor_role1", cfg.sensor_role[1], 0, 2);
+  putU8("sensor_role0", cfg.bind_role[0], 0, 3);
+  putU8("sensor_role1", cfg.bind_role[1], 0, 3);
+  putU8("sensor_role2", cfg.bind_role[2], 0, 3);
+  putU8("season_mode", cfg.season_mode, 0, 2);
+  putFloat("winter_on_temp", cfg.winter_on_temp, -30.0f, 50.0f);
+  putFloat("winter_off_temp", cfg.winter_off_temp, -30.0f, 50.0f);
+  putU16("purge_fan_speed", cfg.purge_fan_speed, 10, 100);
+  putBool("outlet_control_enabled", cfg.outlet_control_enabled);
+  putFloat("outlet_min_temp", cfg.outlet_min_temp, -30.0f, 90.0f);
+  putFloat("outlet_max_temp", cfg.outlet_max_temp, -30.0f, 90.0f);
+  putBool("smart_purge_enabled", cfg.smart_purge_enabled);
+  putFloat("purge_delta_temp", cfg.purge_delta_temp, 1.0f, 30.0f);
+  putBool("vreg_alarm_enabled", cfg.vreg_alarm_enabled);
+  putFloat("vreg_alarm_temp", cfg.vreg_alarm_temp, 30.0f, 120.0f);
+  putBool("notify_purge", cfg.notify_purge);
   for (int i = 0; i < RELAY_COUNT; i++) {
     char key[16];
     snprintf(key, sizeof(key), "relay_role%d", i);
     putU8(key, cfg.relay_role[i], 0, 5);
   }
   putU8("limits_mode", cfg.limits_mode, 0, 2);
-  putU8("ui_theme", cfg.ui_theme, 0, 1);
+  putU8("ui_theme", cfg.ui_theme, 0, 3);
   putBool("lcd_clock_enabled", cfg.lcd_clock_enabled);
   putU16("lcd_clock_period_s", cfg.lcd_clock_period_s, 5, 600);
   putBool("restore_state", cfg.restore_state);
   putFloat("sensor_offset0", cfg.sensor_offset[0], -10.0f, 10.0f);
   putFloat("sensor_offset1", cfg.sensor_offset[1], -10.0f, 10.0f);
+  putFloat("sensor_offset2", cfg.sensor3_offset, -10.0f, 10.0f);
   putU16("lcd_backlight_timeout_s", cfg.lcd_backlight_timeout_s, 0, 3600);
   putBool("stuck_detect_enabled", cfg.stuck_detect_enabled);
   putBool("freeze_enabled", cfg.freeze_enabled);
@@ -388,6 +451,30 @@ static void handleSettingsPost() {
       strcmp(oldHost, cfg.hostname) != 0 || strcmp(oldApSsid, cfg.ap_ssid) != 0 ||
       strcmp(oldApPass, cfg.ap_pass) != 0;
   settingsUnlock();
+
+  // привязки датчиков (вне блокировки — settingsSetBind логируется сам)
+  if (doc["binds"].is<JsonArray>()) {
+    uint8_t newRom[MAX_SENSORS][8] = {{0}};
+    uint8_t newRole[MAX_SENSORS] = {0};
+    uint8_t n = 0;
+    for (JsonObject b : doc["binds"].as<JsonArray>()) {
+      if (n >= MAX_SENSORS) break;
+      const char* hex = b["rom"] | "";
+      if (strlen(hex) != 16) continue;
+      bool good = true;
+      for (int j = 0; j < 8; j++) {
+        unsigned v;
+        if (sscanf(hex + 2 * j, "%2x", &v) != 1) { good = false; break; }
+        newRom[n][j] = (uint8_t)v;
+      }
+      if (!good) continue;
+      newRole[n] = (uint8_t)constrain((int)(b["role"] | 0), 0, 3);
+      n++;
+    }
+    for (int i = 0; i < MAX_SENSORS; i++)
+      if (i < n) settingsSetBind((uint8_t)i, newRom[i], newRole[i]);
+      else settingsSetBind((uint8_t)i, newRom[i], 0);   // лишние слоты освобождаем
+  }
 
   settingsSave();
   timeSyncApply();
@@ -497,16 +584,27 @@ static void handleCmd() {
   } else if (strcmp(cmd, "theme") == 0) {
     int t = doc["theme"] | 0;
     settingsLock();
-    cfg.ui_theme = (t == 1) ? 1 : 0;
+    cfg.ui_theme = constrain(t, 0, 3);
     settingsUnlock();
     settingsSave();
     server.send(200, "application/json", "{\"success\":true}");
+  } else if (strcmp(cmd, "season") == 0) {
+    int s = doc["season"] | -1;
+    if (s < 0 || s > 2) {
+      server.send(200, "application/json", "{\"success\":false,\"error\":\"season 0..2\"}");
+    } else {
+      automationSetSeason((uint8_t)s);
+      server.send(200, "application/json", "{\"success\":true}");
+    }
   } else if (strcmp(cmd, "reboot") == 0) {
     LOGW("Перезагрузка по команде из веб");
     automationFlushLast();
     server.send(200, "application/json", "{\"success\":true}");
     delay(500);
     ESP.restart();
+  } else if (strcmp(cmd, "reset_reboots") == 0) {
+    statsResetReboots();
+    server.send(200, "application/json", "{\"success\":true}");
   } else if (strcmp(cmd, "factory_reset") == 0) {
     LOGW("Сброс настроек к заводским");
     settingsFactoryReset();
@@ -527,8 +625,19 @@ static void servePage(const char* page) {
   theme = cfg.ui_theme;
   settingsUnlock();
   String html = FPSTR(page);
-  html.replace("__THEME__", theme == 1 ? "terminal" : "");
-  html.replace("__TERMINAL_CSS__", FPSTR(TERMINAL_CSS));
+  if (theme == 1) {
+    html.replace("__THEME__", "terminal");
+    html.replace("__TERMINAL_CSS__", FPSTR(TERMINAL_CSS));
+  } else if (theme == 2) {
+    html.replace("__THEME__", "light");
+    html.replace("__TERMINAL_CSS__", FPSTR(LIGHT_CSS));
+  } else if (theme == 3) {
+    html.replace("__THEME__", "dark");
+    html.replace("__TERMINAL_CSS__", FPSTR(DARK_CSS));
+  } else {
+    html.replace("__THEME__", "");
+    html.replace("__TERMINAL_CSS__", "");
+  }
   html.replace("__IP__", wifiConnected() ? WiFi.localIP().toString() : WiFi.softAPIP().toString());
   server.send(200, "text/html", html);
 }

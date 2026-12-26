@@ -5,7 +5,7 @@
 //  НАСТРОЙКИ СИСТЕМЫ (хранятся в NVS, редактируются в веб)
 // ======================================================
 
-enum SensorRole : uint8_t { SENSOR_UNUSED = 0, SENSOR_SUPPLY, SENSOR_OUTLET };
+enum SensorRole : uint8_t { SENSOR_UNUSED = 0, SENSOR_SUPPLY, SENSOR_OUTLET, SENSOR_VREG };
 enum RelayRole : uint8_t { RELAY_UNUSED = 0, RELAY_FAN_POWER, RELAY_DAMPER, RELAY_HEAT1, RELAY_HEAT2, RELAY_AUX };
 enum LimitsMode : uint8_t { LIMITS_OFF = 0, LIMITS_DISPLAY, LIMITS_AUTO };
 enum SysMode : uint8_t { MODE_OFF = 0, MODE_MANUAL, MODE_AUTO };
@@ -37,7 +37,7 @@ struct Settings {
   uint8_t sensor_role[2];
   uint8_t relay_role[4];
   uint8_t limits_mode;
-  uint8_t ui_theme;   // 0 = неон, 1 = терминал (ч/б)
+  uint8_t ui_theme;   // 0 = неон, 1 = терминал, 2 = светлая
 
   // Клапан
   uint16_t damper_timeout_s;
@@ -106,6 +106,30 @@ struct Settings {
   bool web_enabled;
   bool api_control_enabled;   // команды и редактирование по сети (чтение открыто всегда)
   char api_token[33];         // X-API-Key; пустой = без токена
+    // Датчик 3 — температура стабилизатора (VREG), не участвует в автоматике
+  uint8_t sensor3_role;   // роль датчика 3 (по умолчанию SENSOR_VREG)
+  float   sensor3_offset; // калибровка датчика 3
+
+  // ROM-адреса датчиков DS18B20 (привязка к номеру): для миграции с индексной на ROM-привязку
+  // 8 байт на датчик, 3 датчика максимум
+  uint8_t sensor_rom[3][8];
+
+  // Каноничная привязка: роль слота i работает вместе с cfg.sensor_rom[i]
+  uint8_t bind_role[3];
+  // Зима/Лето: 0 = авто, 1 = зима, 2 = лето; season_winter — решение авто-режима
+  uint8_t season_mode;
+  bool season_winter;
+  float winter_on_temp;   // авто: переход в зиму при притоке <=
+  float winter_off_temp;  // авто: переход в лето при притоке >=
+  uint16_t purge_fan_speed;        // скорость вентилятора при продувке, %
+  bool outlet_control_enabled;     // динамический режим: полоса на выходе
+  float outlet_min_temp;           // ниже — нагрев разрешён
+  float outlet_max_temp;           // выше — нагрев отключается до остывания
+  bool smart_purge_enabled;        // умная продувка: окончание по дельте остывания выхода
+  float purge_delta_temp;          // на сколько °C охладить выход за продувку
+  bool vreg_alarm_enabled;         // уведомление о перегреве стабилизатора
+  float vreg_alarm_temp;           // порог перегрева стабилизатора, °C
+  bool notify_purge;               // тип уведомления: продувка вентилятора
 };
 
 extern Settings cfg;
@@ -122,3 +146,9 @@ const char* relayRoleName(uint8_t role);
 const char* modeName(uint8_t mode);
 int relayIndexByRole(uint8_t role);
 int sensorIndexByRole(uint8_t role);
+uint8_t sensorRoleFor(int idx);    // роль слота привязки (bind_role)
+float   sensorOffsetFor(int idx);  // калибровка слота (idx=2 → sensor3_offset)
+void    sensorRomString(int idx, char* out, size_t len);  // строковое представление ROM (16 hex)
+uint8_t settingsBindRole(uint8_t slot);
+void    settingsBindRom(uint8_t slot, uint8_t out[8]);
+void    settingsSetBind(uint8_t slot, const uint8_t rom[8], uint8_t role);

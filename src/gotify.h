@@ -8,8 +8,10 @@ enum NotifyType : uint8_t {
   NOTIFY_HEAT,         // включение/выключение ступеней нагрева
   NOTIFY_DAMPER,       // состояния клапана
   NOTIFY_BOOT,         // загрузка устройства
-  NOTIFY_NET           // Wi-Fi / MQTT: потеря и восстановление
+  NOTIFY_NET,          // Wi-Fi / MQTT: потеря и восстановление
+  NOTIFY_PURGE         // продувка: старт/финиш, температуры
 };
+#define NOTIFY_TYPES_COUNT 7
 
 void gotifyInit();
 void gotifyTick();

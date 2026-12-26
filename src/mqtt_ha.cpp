@@ -64,6 +64,7 @@ static void loadCfg(MqttCfg& dst) {
 }
 
 // снапшот управляемых состояний: любое изменение -> немедленная публикация
+#pragma pack(push, 1)
 struct Snap {
   int fan;
   uint8_t heat;
@@ -79,7 +80,12 @@ struct Snap {
   float setpoint;
   bool web;
   bool heatBlocked;
+  bool winter;
+  bool purge;
+  bool outletHold;
+  bool vregHot;
 };
+#pragma pack(pop)
 static Snap lastSnap;
 static bool haveSnap = false;
 
@@ -99,6 +105,10 @@ static void fillSnap(Snap& s) {
   s.filter = statsFilterDue();
   s.force = automationForceHeatOn();
   s.heatBlocked = automationHeatBlockReason() != nullptr;
+  s.winter = automationWinterActive();
+  s.purge = automationPurgeActive();
+  s.outletHold = automationOutletHold();
+  s.vregHot = automationVregHot();
   settingsLock();
   s.setpoint = cfg.supply_setpoint;
   s.web = cfg.web_enabled;
@@ -172,6 +182,7 @@ static void sendDiscovery() {
   discSensor("heat", "Нагрев ступени", "{{ value_json.heat_stages }}", nullptr, nullptr, "mdi:radiator");
   discSensor("heat_blocked", "Нагрев блокировка", "{{ value_json.heat_blocked }}", nullptr, nullptr, "mdi:alert");
   discSensor("rssi", "Wi-Fi RSSI", "{{ value_json.rssi }}", "signal_strength", "dBm", nullptr);
+  discSensor("vreg_temp", "Стабилизатор температура", "{{ value_json.vreg_temp }}", "temperature", "°C", "mdi:chip");
 
   discBinary("damper_fault", "Клапан авария", "{{ value_json.damper_fault }}", "problem");
   discBinary("overheat", "Перегрев", "{{ value_json.overheat }}", "heat");
@@ -181,6 +192,10 @@ static void sendDiscovery() {
   discBinary("freeze", "Замораживание выхода", "{{ value_json.freeze }}", "cold");
   discBinary("stuck", "Залипшее реле нагрева", "{{ value_json.stuck }}", "problem");
   discBinary("filter", "Замена фильтра", "{{ value_json.filter_due }}", "problem");
+  discBinary("winter", "Зимний сезон", "{{ value_json.winter }}", nullptr);
+  discBinary("purge", "Продувка нагревателя", "{{ value_json.purge }}", "running");
+  discBinary("outlet_hold", "Пауза нагрева (полоса выхода)", "{{ value_json.outlet_hold }}", nullptr);
+  discBinary("vreg_hot", "Перегрев стабилизатора", "{{ value_json.vreg_hot }}", "heat");
 
   { // number: скорость вентилятора
     JsonDocument d;
@@ -281,8 +296,14 @@ static void publishState() {
   JsonDocument d;
   int si = sensorIndexByRole(SENSOR_SUPPLY);
   int oi = sensorIndexByRole(SENSOR_OUTLET);
+  int vi = sensorIndexByRole(SENSOR_VREG);
   if (si >= 0 && sensorPresent(si)) d["supply_temp"] = roundf(sensorTemp(si) * 10.0f) / 10.0f;
   if (oi >= 0 && sensorPresent(oi)) d["outlet_temp"] = roundf(sensorTemp(oi) * 10.0f) / 10.0f;
+  if (vi >= 0 && sensorPresent(vi)) d["vreg_temp"] = roundf(sensorTemp(vi) * 10.0f) / 10.0f;
+  d["winter"] = automationWinterActive() ? "ON" : "OFF";
+  d["purge"] = automationPurgeActive() ? "ON" : "OFF";
+  d["outlet_hold"] = automationOutletHold() ? "ON" : "OFF";
+  d["vreg_hot"] = automationVregHot() ? "ON" : "OFF";
 
   uint8_t mode;
   float sp;

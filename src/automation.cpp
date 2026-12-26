@@ -24,17 +24,39 @@ static unsigned long lastChange = 0;
 
 static void markDirty() { lastDirty = true; lastChange = millis(); }
 
+// суффикс температур для уведомлений: ", приток 12.3 / выход 45.6" (н/д если нет)
+static void tempsShort(char* buf, size_t n) {
+  int si = sensorIndexByRole(SENSOR_SUPPLY);
+  int oi = sensorIndexByRole(SENSOR_OUTLET);
+  char s[16], o[16];
+  if (si >= 0 && sensorPresent(si)) snprintf(s, sizeof(s), "%.1f", sensorTemp(si));
+  else snprintf(s, sizeof(s), "н/д");
+  if (oi >= 0 && sensorPresent(oi)) snprintf(o, sizeof(o), "%.1f", sensorTemp(oi));
+  else snprintf(o, sizeof(o), "н/д");
+  snprintf(buf, n, ", приток %s / выход %s", s, o);
+}
+
 static bool overheatLatch = false;
-static unsigned long runonUntil = 0;
+static unsigned long runonUntil = 0;   // конец продувки нагревателя
 static bool heatWasOn = false;
+static bool purgePending = false;      // нагрев выключен — ждём завершения продувки
+static unsigned long heatWarmUntil = 0; // окно «нагрев был включён недавно» для детекции залипания
 static bool heatEnabled = false;   // защёлка порога начала нагрева (AUTO)
 static const char* blockReason = nullptr;
+static bool summerBlocked = false; // сезон: лето — нагрев запрещён
 
 static bool forceHeat = false;       // climate «heat»: нагрев в AUTO без стартового порога
 static int lastSchedIdx = -1;
 static bool schedSpActive = false;
 static float schedSp = 15.0f;
 
+static bool curWinter = true;        // активный сезон (в т.ч. решение авто-режима)
+static bool outletHold = false;      // динамический режим: выход в верхней полосе, нагрев ждать
+// умная продувка
+static float purgeBaseline = 0;      // выход в момент старта продувки
+static unsigned long purgeStart = 0;
+static bool purgeHot = false;        // нагрев реально грел (выход выше притока)
+static bool vregHotLatch = false;    // перегрев стабилизатора
 static bool freezeLatch = false;
 static bool stuckLatch = false;
 static float stuckLatchTemp = 0;
@@ -47,6 +69,7 @@ void automationInit() {
   settingsLock();
   mode = cfg.mode;
   restore = cfg.restore_state;
+  curWinter = cfg.season_winter;
   settingsUnlock();
   damperInit();
   heaterInit();
@@ -71,19 +94,30 @@ void automationInit() {
 void automationSetMode(uint8_t m) {
   if (m > MODE_AUTO) return;
   if (m == mode) return;
+  if (m != MODE_AUTO) forceHeat = false;
   mode = m;
   settingsLock();
   cfg.mode = m;
   settingsUnlock();
   settingsSave();
   LOGI("Режим: %s", modeName(mode));
-  gotifyNotify(NOTIFY_MODE, 4, "Режим", "Режим изменён: %s", modeName(mode));
+  char tb[64];
+  tempsShort(tb, sizeof(tb));
+  gotifyNotify(NOTIFY_MODE, 4, "Режим", "Режим изменён: %s%s", modeName(mode), tb);
+}
+
+uint8_t automationHeatMax() {
+  uint8_t n = 0;
+  if (relayIndexByRole(RELAY_HEAT1) >= 0) n++;
+  if (relayIndexByRole(RELAY_HEAT2) >= 0) n++;
+  return n;
 }
 
 bool automationFanRequest(int percent) {
   if (mode == MODE_OFF) return false;
   if (mode == MODE_AUTO) return false;
   fanReq = constrain(percent, 0, 100);
+  if (fanReq > 0) damperReq = true;   // вентилятор без открытого клапана нельзя — открываем вместе
   markDirty();
   return true;
 }
@@ -92,6 +126,7 @@ bool automationDamperRequest(bool open) {
   if (mode == MODE_OFF) return false;
   if (mode == MODE_AUTO) return false;
   damperReq = open;
+  if (!open) fanReq = 0;              // закрытие клапана останавливает вентилятор
   markDirty();
   return true;
 }
@@ -99,7 +134,8 @@ bool automationDamperRequest(bool open) {
 bool automationHeatRequest(uint8_t stages) {
   if (mode == MODE_OFF) return false;
   if (mode == MODE_AUTO) return false;
-  heatReq = stages > 2 ? 2 : stages;
+  uint8_t mx = automationHeatMax();   // только реально назначенные ступени
+  heatReq = stages > mx ? mx : stages;
   markDirty();
   if (heatReq > 0 && blockReason) {
     LOGW("Нагрев заблокирован: %s", blockReason);
@@ -107,10 +143,25 @@ bool automationHeatRequest(uint8_t stages) {
   return true;
 }
 
+void automationSetSeason(uint8_t season) {
+  if (season > 2) return;
+  settingsLock();
+  cfg.season_mode = season;
+  settingsUnlock();
+  settingsSave();
+  LOGI("Сезон: %s", season == 0 ? "авто" : (season == 1 ? "зима" : "лето"));
+  gotifyNotify(NOTIFY_MODE, 4, "Сезон",
+               "Сезонный режим: %s", season == 0 ? "авто" : (season == 1 ? "зима" : "лето"));
+}
+
 uint8_t automationHeatRequested() { return heatReq; }
 const char* automationHeatBlockReason() { return blockReason; }
 bool automationOverheat() { return overheatLatch; }
-bool automationRunon() { return fanGet() > 0 && millis() < runonUntil; }
+bool automationRunon() { return purgePending || (fanGet() > 0 && millis() < runonUntil); }
+bool automationPurgeActive() { return purgePending; }
+bool automationWinterActive() { return curWinter; }
+bool automationOutletHold() { return outletHold; }
+bool automationVregHot() { return vregHotLatch; }
 bool automationFreeze() { return freezeLatch; }
 bool automationStuck() { return stuckLatch; }
 void automationForceHeat(bool on) { forceHeat = on; }
@@ -144,12 +195,23 @@ static uint8_t autoHeatStages(float t, float sp, float hyst, float d2, uint8_t c
 void automationTick() {
   damperTick();
 
-  bool bypass, weatherOn, schedOn;
-  float sp, hyst, d2, overheatLimit, heatMinTemp, weatherK;
-  uint8_t autoFan, limitsMode;
-  uint16_t runonS;
+  bool bypass, weatherOn, schedOn, winterStored, outCtl, smartPurge;
+  float sp, hyst, d2, overheatLimit, heatMinTemp, weatherK, wOn, wOff, outMin, outMax, purgeDelta;
+  uint8_t autoFan, limitsMode, seasonMode;
+  uint16_t runonS, purgeSp;
   SchedEntry schedCopy[SCHED_MAX];
   settingsLock();
+  seasonMode = cfg.season_mode;
+  winterStored = cfg.season_winter;
+  wOn = cfg.winter_on_temp;
+  wOff = cfg.winter_off_temp;
+  purgeSp = cfg.purge_fan_speed;
+  if (purgeSp < 10) purgeSp = 10;
+  outCtl = cfg.outlet_control_enabled;
+  outMin = cfg.outlet_min_temp;
+  outMax = cfg.outlet_max_temp;
+  smartPurge = cfg.smart_purge_enabled;
+  purgeDelta = cfg.purge_delta_temp;
   bypass = cfg.service_bypass;
   weatherOn = cfg.weather_enabled;
   weatherK = cfg.weather_k;
@@ -169,6 +231,29 @@ void automationTick() {
   int outletIdx = sensorIndexByRole(SENSOR_OUTLET);
   bool supplyOk = supplyIdx >= 0 && sensorPresent(supplyIdx);
   bool outletOk = outletIdx >= 0 && sensorPresent(outletIdx);
+
+  // ===== Зима/Лето =====
+  // Авто-решение по притоку достоверно только при работающем вентиляторе:
+  // после стоянки датчик у клапана показывает тепло помещения
+  if (seasonMode == 1) curWinter = true;
+  else if (seasonMode == 2) curWinter = false;
+  else if (supplyOk && fanGet() > 0) {
+    float t = sensorTemp(supplyIdx);
+    bool wantW = curWinter;
+    if (!curWinter && t <= wOn) wantW = true;
+    else if (curWinter && t >= wOff) wantW = false;
+    if (wantW != curWinter) {
+      curWinter = wantW;
+      settingsLock();
+      cfg.season_winter = curWinter;
+      settingsUnlock();
+      settingsSave();
+      LOGI("Сезон (авто): %s (приток %.1f°C)", curWinter ? "зима" : "лето", t);
+      gotifyNotify(NOTIFY_MODE, 4, "Сезон",
+                   "Автопереключение: %s (приток %.1f°C)", curWinter ? "зима" : "лето", t);
+    }
+  }
+  summerBlocked = !curWinter;
 
   // Перегрев выхода (защёлка, сброс при остывании на 2°)
   if (outletOk) {
@@ -210,7 +295,9 @@ void automationTick() {
   settingsLock();
   stuckOn = cfg.stuck_detect_enabled;
   settingsUnlock();
-  if (stuckOn && outletOk && heaterGet() == 0 && !stuckLatch) {
+  // детекция только в окне 10 мин после реальной работы нагрева — иначе тёплое
+  // помещение после остановки ошибочно считалось бы залипанием
+  if (stuckOn && outletOk && heaterGet() == 0 && !stuckLatch && (long)(millis() - heatWarmUntil) < 0) {
     if (millis() - lastStuckSample >= 30000) {
       lastStuckSample = millis();
       float to = sensorTemp(outletIdx);
@@ -225,7 +312,7 @@ void automationTick() {
                      "Выход %.1f°C растёт при выключенном нагреве — обдув 100%%", to);
       }
     }
-  } else if (heaterGet() > 0 || !outletOk) {
+  } else if (heaterGet() > 0 || !outletOk || (long)(millis() - heatWarmUntil) >= 0) {
     stuckN = 0;
     stuckIdx = 0;
   }
@@ -233,6 +320,28 @@ void automationTick() {
     stuckLatch = false;
     LOGI("Залипание снято: выход остыл");
     gotifyNotify(NOTIFY_ALARMS, 5, "Залипание снято", "Температура выхода снизилась");
+  }
+
+  // Перегрев стабилизатора (датчик VREG) — предупреждение
+  bool vregOn;
+  float vregLimit;
+  settingsLock();
+  vregOn = cfg.vreg_alarm_enabled;
+  vregLimit = cfg.vreg_alarm_temp;
+  settingsUnlock();
+  int vi = sensorIndexByRole(SENSOR_VREG);
+  if (vregOn && vi >= 0 && sensorPresent(vi)) {
+    float tv = sensorTemp(vi);
+    if (!vregHotLatch && tv >= vregLimit) {
+      vregHotLatch = true;
+      LOGE("ПЕРЕГРЕВ СТАБИЛИЗАТОРА: %.1f >= %.1f", tv, vregLimit);
+      gotifyNotify(NOTIFY_ALARMS, 6, "Перегрев стабилизатора",
+                   "%.1f°C >= порога %.1f°C, проверьте обдув блока", tv, vregLimit);
+    } else if (vregHotLatch && tv < vregLimit - 5.0f) {
+      vregHotLatch = false;
+      LOGI("Стабилизатор остыл: %.1f", tv);
+      gotifyNotify(NOTIFY_ALARMS, 4, "Стабилизатор остыл", "%.1f°C", tv);
+    }
   }
 
   // Расписание: режим/уставка применяются при смене активного окна,
@@ -291,30 +400,112 @@ void automationTick() {
     heatTarget = 0;
   }
 
+  // Динамический режим нагревателя: полоса температуры выхода.
+  // Достигли максимума — выключить и ждать остывания до минимума (анти-перегрев).
+  if (outCtl && outletOk && mode != MODE_OFF) {
+    float to = sensorTemp(outletIdx);
+    if (!outletHold && to >= outMax) {
+      outletHold = true;
+      LOGI("Динамический режим: выход %.1f >= %.1f, нагрев в паузе до остывания", to, outMax);
+    } else if (outletHold && to <= outMin) {
+      outletHold = false;
+      LOGI("Динамический режим: выход %.1f <= %.1f, нагрев снова разрешён", to, outMin);
+    }
+    if (outletHold) heatTarget = 0;
+  } else if (!outCtl) {
+    outletHold = false;
+  }
+
   // Супервизор безопасности (кроме сервисного обхода);
   // залипание и заморозка действуют всегда — это отказы оборудования
   blockReason = nullptr;
   if (stuckLatch)                      blockReason = "Залипло реле нагрева";
   else if (freezeLatch)                blockReason = "Замораживание выхода";
   else if (!bypass) {
-    if (overheatLatch)                 blockReason = "Перегрев выхода";
-    else if (!supplyOk)                blockReason = "Нет датчика притока";
-    else if (!outletOk)                blockReason = "Нет датчика выхода";
-    else if (fanGet() <= 0)            blockReason = "Нет обдува";
+    if (summerBlocked)               blockReason = "Летний режим — нагрев выключен";
+    else if (overheatLatch)          blockReason = "Перегрев выхода";
+    else if (!supplyOk)              blockReason = "Нет датчика притока";
+    else if (!outletOk)              blockReason = "Нет датчика выхода";
+    else if (fanGet() <= 0)          blockReason = "Нет обдува";
     else if (limitsMode == LIMITS_AUTO && damperGetState() != DAMPER_OPEN)
-                                       blockReason = "Клапан не открыт";
+                                     blockReason = "Клапан не открыт";
   }
   if (blockReason && heatTarget > 0) heatTarget = 0;
 
-  // Выбег вентилятора после отключения нагрева
+  // Ограничение ступеней реально назначенными реле
+  uint8_t heatMax = automationHeatMax();
+  if (heatTarget > heatMax) heatTarget = heatMax;
+
+  // ===== Последовательность пуска/остановки =====
+  // Правила: вентилятор не работает при закрытом клапане (одновременные команды
+  // допустимы); после работы нагрева при остановке — обязательная продувка
+  // (вентилятор и открытый клапан), и только затем стоп и закрытие клапана.
+  if (heaterGet() > 0 || heatTarget > 0) heatWarmUntil = millis() + 600000UL;
   if (heaterGet() > 0) heatWasOn = true;
-  if (heaterGet() == 0 && heatWasOn && fanGet() > 0) {
-    runonUntil = millis() + (unsigned long)runonS * 1000UL;
+
+  bool wantStop = (fanTarget == 0);
+  if (purgePending) {
+    heatTarget = 0;
+    if (fanTarget < purgeSp) fanTarget = purgeSp;
+    damperTarget = true;
+    unsigned long elapsed = millis() - purgeStart;
+    bool finished = false;
+    if (smartPurge && purgeHot && outletOk && elapsed > 60000UL) {
+      // инертность: первые 60 с не оцениваем; цель — остудить выход на дельту
+      float to = sensorTemp(outletIdx);
+      if (to <= purgeBaseline - purgeDelta) finished = true;
+      else if (elapsed > (runonS ? (unsigned long)runonS * 1000UL : 600000UL) + 60000UL &&
+               to > purgeBaseline - purgeDelta / 2.0f && !stuckLatch) {
+        // нагрев был горячим, а за отведённое время почти не остыл — реле залипло
+        stuckLatch = true;
+        stuckLatchTemp = to;
+        LOGE("ЗАЛИПЛО РЕЛЕ НАГРЕВА: за продувку выход остыл лишь на %.1f°C (база %.1f)",
+             purgeBaseline - to, purgeBaseline);
+        gotifyNotify(NOTIFY_ALARMS, 7, "Залипло реле нагрева",
+                     "Выход %.1f°C не остывает после продувки (база %.1f°C) — обдув 100%%",
+                     to, purgeBaseline);
+      }
+    } else if (elapsed >= (runonUntil - purgeStart)) {
+      finished = true;   // таймер (обычная режима) истёк
+    }
+    if (finished) {
+      purgePending = false;
+      fanTarget = 0;
+      damperTarget = false;
+      if (mode == MODE_MANUAL && (fanReq != 0 || damperReq)) { fanReq = 0; damperReq = false; markDirty(); }
+      LOGI("Продувка завершена, клапан закрывается");
+      char tbuf[64];
+      tempsShort(tbuf, sizeof(tbuf));
+      gotifyNotify(NOTIFY_PURGE, 3, "Продувка завершена", "Выход %.1f°C%s",
+                   outletOk ? sensorTemp(outletIdx) : 0.0f, tbuf);
+    }
+  } else if (heatWasOn && wantStop) {
     heatWasOn = false;
-    if (runonS > 0) LOGI("Выбег вентилятора: %u с", runonS);
+    purgePending = true;
+    purgeStart = millis();
+    runonUntil = millis() + (runonS ? (unsigned long)runonS * 1000UL : 60000UL);
+    purgeBaseline = outletOk ? sensorTemp(outletIdx) : 0.0f;
+    // «горячий» нагрев: выход заметно выше притока. Если нагреватель физически
+    // обесточен — дельты нет, умная оценка залипания не включается
+    purgeHot = outletOk && supplyOk &&
+               (sensorTemp(outletIdx) > sensorTemp(supplyIdx) + 4.0f);
+    heatTarget = 0;
+    fanTarget = purgeSp;
+    damperTarget = true;
+    char tbuf[64];
+    tempsShort(tbuf, sizeof(tbuf));
+    LOGI("Продувка: старт, выход %.1f°C, база %s", purgeBaseline, purgeHot ? "горячая" : "холодная");
+    gotifyNotify(NOTIFY_PURGE, 3, "Продувка начата", "Выход %.1f°C, цель -%.1f°C, скорость %u%%%s",
+                 purgeBaseline, smartPurge ? purgeDelta : 0.0f, purgeSp, tbuf);
+  } else if (heatWasOn && heaterGet() == 0 && !wantStop) {
+    heatWasOn = false;   // нагрев выключили, но система продолжает обдув
   }
-  if (fanGet() > 0 && millis() < runonUntil && fanTarget < 30) fanTarget = 30;
-  if (stuckLatch) fanTarget = 100;   // продувка при залипшем реле
+
+  if (!bypass && !purgePending) {
+    if (!damperTarget) fanTarget = 0;            // закрытый клапан — вентилятор не крутим
+    else if (fanTarget > 0) damperTarget = true; // запуск — одновременное открытие
+  }
+  if (stuckLatch) { fanTarget = 100; damperTarget = true; }   // залипание — сквозная продувка
 
   // Применение (вентилятор первым — обдув до нагрева)
   if (fanTarget != fanGet()) fanSet(fanTarget);
@@ -324,15 +515,6 @@ void automationTick() {
 
   // сохранение последнего состояния (дебаунс 5 с, отдельный NVS-ключ)
   if (lastDirty && millis() - lastChange > 5000) {
-    lastDirty = false;
-    LastState last;
-    memset(&last, 0, sizeof(last));
-    last.fan = fanReq;
-    last.damper = damperReq;
-    last.heat = heatReq;
-    Preferences p;
-    p.begin("vent", false);
-    p.putBytes("last", &last, sizeof(last));
-    p.end();
+    automationFlushLast();
   }
 }

@@ -19,3 +19,10 @@ bool automationStuck();                     // защёлка залипшего
 void automationForceHeat(bool on);          // climate «heat»: AUTO в обход стартового порога
 bool automationForceHeatOn();
 void automationFlushLast();                 // немедленная запись последнего состояния (перед перезагрузкой)
+bool automationWinterActive();              // фактический сезон (учитывает авто-решение)
+bool automationOutletHold();                // динамический режим: пауза нагрева по полосе выхода
+void automationSetSeason(uint8_t season);   // 0 = авто, 1 = зима, 2 = лето
+uint8_t automationHeatMax();                // ступеней нагрева доступно (по назначенным реле)
+bool automationPurgeActive();               // сейчас идёт обязательная продувка
+bool automationOutletHold();                // динамический режим: пауза нагрева по полосе выхода
+bool automationVregHot();                   // перегрев стабилизатора (защёлка)

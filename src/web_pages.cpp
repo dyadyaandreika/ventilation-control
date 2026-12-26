@@ -68,6 +68,132 @@ body.terminal .log-WARN { color:#ccc; }
 )rawliteral";
 
 // ======================================================
+//  ТЕМА «СВЕТЛАЯ»: светлый фон для дневного использования
+// ======================================================
+const char LIGHT_CSS[] PROGMEM = R"rawliteral(
+body.light { background:#f0f2f5; color:#1a1a1a; font-family:'Segoe UI',Arial,sans-serif; }
+body.light .container { background:#fff; border:1px solid #ddd; border-radius:12px; box-shadow:0 2px 12px rgba(0,0,0,0.1); }
+body.light h1 { color:#1a1a1a; border-bottom:2px solid #e0e0e0; }
+body.light .statusbar,body.light .info-label,body.light .sensor-item .status,body.light .plimits,body.light .ota-message,body.light .footer { color:#666; }
+body.light .hint { color:#888 !important; }
+body.light .badge { border-radius:6px; }
+body.light .badge.ok { background:#e8f5e9; color:#2e7d32; }
+body.light .badge.warn { background:#fff3e0; color:#e65100; }
+body.light .alarms { background:#ffebee; border:1px solid #ef9a9a; color:#c62828; border-radius:8px; }
+body.light .bypass-banner { background:#ff7043; color:#fff; border-radius:8px; }
+body.light .row.bypass-on { background:#ffebee; border:1px solid #ef9a9a; }
+body.light .row.bypass-on label { color:#c62828; }
+body.light .sensor-item,body.light .fan-control,body.light .proc-card,body.light .relay-item,body.light .info-item,body.light .ota-section,body.light .group { background:#fafafa; border:1px solid #e0e0e0; border-radius:8px; }
+body.light .sensor-item.off { border-color:#ccc; }
+body.light .relay-item { border-color:#e0e0e0; }
+body.light .relay-item.on { background:#e8f5e9; border-color:#66bb6a; }
+body.light .sensor-item .name,body.light .proc-card .pname,body.light .relay-item .rname,body.light .group h2,body.light .ota-section h3 { color:#333; }
+body.light .sensor-item .value,body.light .info-value { color:#1a1a1a; }
+body.light .fan-bar { background:#e0e0e0; border-radius:9px; }
+body.light .fan-bar-fill { background:#4caf50; }
+body.light input[type=range] { accent-color:#4caf50; }
+body.light .mode-btn { background:#fff; border:1px solid #ccc; color:#666; border-radius:8px; }
+body.light .mode-btn.active { background:#4caf50; color:#fff; border-color:#4caf50; }
+body.light .proc-card button,body.light .relay-item button { background:#e3f2fd; border:1px solid #90caf9; color:#1565c0; border-radius:6px; }
+body.light .pblock { color:#c62828; }
+body.light .encoder-container { background:#fff; border:2px solid #ccc; border-radius:50%; }
+body.light .encoder-ticks { border-color:#ddd; }
+body.light .encoder-indicator { background:linear-gradient(#4caf50,#4caf5000); }
+body.light .encoder-btn { background:#fff; border:1px solid #ccc; color:#666; border-radius:50%; }
+body.light .encoder-btn.pressed { background:#4caf50; color:#fff; border-color:#4caf50; }
+body.light .ota-btn { background:#4caf50; color:#fff; border-radius:8px; }
+body.light .ota-progress { background:#e0e0e0; border-radius:5px; }
+body.light .ota-progress-bar { background:#4caf50; }
+body.light .footer a { color:#1565c0; }
+body.light .footer button { background:#fff; border:1px solid #ccc; color:#666; border-radius:6px; }
+body.light .row label { color:#444; }
+body.light .row input[type=text],body.light .row input[type=password],body.light .row input[type=number],body.light .row select { background:#fff; border:1px solid #ccc; color:#1a1a1a; border-radius:6px; }
+body.light .row input[type=checkbox] { accent-color:#4caf50; }
+body.light .btns button { background:#4caf50; color:#fff; border-radius:8px; }
+body.light .btns button.secondary { background:#f5f5f5; color:#333; border:1px solid #ccc; }
+body.light .btns button.danger { background:#ef5350; color:#fff; border-radius:8px; }
+body.light .testbtn { background:#f5f5f5; border:1px solid #ccc; color:#666; border-radius:6px; }
+body.light #toast { background:#4caf50; color:#fff; border-radius:8px; }
+body.light a.back { color:#1565c0; }
+body.light .em { display:inline; }
+body.light .asc { display:none; }
+body.light .hist-card { background:#fafafa; border:1px solid #e0e0e0; border-radius:8px; }
+body.light .hist-sup { stroke:#4caf50; }
+body.light .hist-out { stroke:#ff9800; stroke-dasharray:4 3; }
+body.light .hist-grid { stroke:#e0e0e0; }
+body.light .hist-lbl { fill:#888; }
+body.light .lg-sup { color:#4caf50; }
+body.light .lg-out { color:#ff9800; }
+body.light .sched-row { background:#fff; border:1px solid #e0e0e0; border-radius:6px; }
+body.light .sched-row input,body.light .sched-row select { background:#fff; border:1px solid #ccc; color:#1a1a1a; border-radius:6px; }
+body.light .log-table td,body.light .log-table th { border-color:#e0e0e0; color:#333; }
+body.light .log-ERR { color:#c62828; font-weight:bold; }
+body.light .log-WARN { color:#e65100; }
+)rawliteral";
+
+// ======================================================
+//  ТЕМА «ТЁМНАЯ СТЕКЛЯННАЯ»: мягкий тёмный фон, полупрозрачные панели
+// ======================================================
+const char DARK_CSS[] PROGMEM = R"rawliteral(
+body.dark { background:radial-gradient(1200px 800px at 20% -10%, #1b2735 0%, #0d141d 55%, #0a0f16 100%); color:#d7e1ea; font-family:'Segoe UI',Arial,sans-serif; }
+body.dark .container { background:rgba(30,41,54,0.72); backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px); border:1px solid rgba(255,255,255,0.08); border-radius:18px; box-shadow:0 8px 32px rgba(0,0,0,0.45); }
+body.dark h1 { color:#e8f0f7; border-bottom:1px solid rgba(255,255,255,0.12); }
+body.dark .statusbar,body.dark .info-label,body.dark .sensor-item .status,body.dark .plimits,body.dark .ota-message,body.dark .footer,body.dark .season-line { color:#8fa1b3; }
+body.dark .hint { color:#8fa1b3 !important; }
+body.dark .badge { border-radius:8px; background:rgba(255,255,255,0.08); }
+body.dark .badge.ok { background:rgba(94,214,158,0.18); color:#7adfa8; }
+body.dark .badge.warn { background:rgba(240,160,80,0.16); color:#e8b173; }
+body.dark .alarms { background:rgba(224,86,86,0.12); border:1px solid rgba(224,86,86,0.4); color:#e89b9b; border-radius:12px; }
+body.dark .bypass-banner { background:rgba(224,120,60,0.22); color:#ffd9c4; border:1px solid rgba(224,120,60,0.55); border-radius:12px; }
+body.dark .row.bypass-on { background:rgba(224,86,86,0.10); border:1px solid rgba(224,86,86,0.45); }
+body.dark .row.bypass-on label { color:#e89b9b; }
+body.dark .sensor-item,body.dark .fan-control,body.dark .proc-card,body.dark .relay-item,body.dark .info-item,body.dark .ota-section,body.dark .group,body.dark .hist-card { background:rgba(255,255,255,0.045); border:1px solid rgba(255,255,255,0.09); border-radius:14px; box-shadow:inset 0 1px 0 rgba(255,255,255,0.05); }
+body.dark .sensor-item.off { opacity:0.55; }
+body.dark .relay-item.on { background:rgba(94,214,158,0.10); border-color:rgba(94,214,158,0.4); }
+body.dark .sensor-item .name,body.dark .proc-card .pname,body.dark .relay-item .rname,body.dark .group h2,body.dark .ota-section h3 { color:#a8c6e8; }
+body.dark .sensor-item .value,body.dark .info-value { color:#f2f7fb; }
+body.dark .fan-bar { background:rgba(255,255,255,0.08); }
+body.dark .fan-bar-fill { background:linear-gradient(90deg,#4f8fd8,#67d4a4); }
+body.dark input[type=range] { accent-color:#67d4a4; }
+body.dark .mode-btn { background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.12); color:#aebfd0; border-radius:10px; }
+body.dark .mode-btn.active { background:rgba(103,212,164,0.18); border-color:rgba(103,212,164,0.6); color:#8fe6bf; }
+body.dark .proc-card button,body.dark .relay-item button,body.dark .testbtn { background:rgba(120,170,230,0.12); border:1px solid rgba(120,170,230,0.35); color:#b9d4f0; border-radius:10px; }
+body.dark .pblock { color:#e89b9b; }
+body.dark .encoder-container { background:rgba(255,255,255,0.04); border:2px solid rgba(255,255,255,0.15); }
+body.dark .encoder-indicator { background:linear-gradient(#67d4a4,#67d4a400); }
+body.dark .encoder-btn { background:rgba(255,255,255,0.06); border-color:rgba(255,255,255,0.2); color:#aebfd0; }
+body.dark .encoder-btn.pressed { background:rgba(103,212,164,0.25); color:#eafff5; border-color:rgba(103,212,164,0.6); }
+body.dark .ota-btn { background:rgba(103,212,164,0.2); color:#8fe6bf; border:1px solid rgba(103,212,164,0.5); border-radius:10px; }
+body.dark .ota-progress { background:rgba(255,255,255,0.08); }
+body.dark .ota-progress-bar { background:linear-gradient(90deg,#4f8fd8,#67d4a4); }
+body.dark .footer a { color:#8fc1ea; }
+body.dark .footer button { background:rgba(224,86,86,0.15); border:1px solid rgba(224,86,86,0.4); color:#e89b9b; border-radius:10px; }
+body.dark .row label { color:#c2d0dd; }
+body.dark .row input[type=text],body.dark .row input[type=password],body.dark .row input[type=number],body.dark .row select,body.dark .sched-times input,body.dark .sched-times select { background:rgba(12,18,26,0.7); border:1px solid rgba(255,255,255,0.14); color:#e6eef6; border-radius:8px; }
+body.dark .row input[type=checkbox] { accent-color:#67d4a4; }
+body.dark .btns button { background:rgba(103,212,164,0.22); color:#9feac6; border:1px solid rgba(103,212,164,0.5); border-radius:12px; }
+body.dark .btns button.secondary { background:rgba(255,255,255,0.06); color:#c2d0dd; border:1px solid rgba(255,255,255,0.15); }
+body.dark .btns button.danger { background:rgba(224,86,86,0.18); color:#e89b9b; border:1px solid rgba(224,86,86,0.45); }
+body.dark #toast { background:#22384c; color:#e6eef6; border-radius:12px; }
+body.dark a.back { color:#8fc1ea; }
+body.dark .hist-sup { stroke:#67d4a4; }
+body.dark .hist-out { stroke:#e8b173; }
+body.dark .hist-grid { stroke:rgba(255,255,255,0.08); }
+body.dark .hist-lbl { fill:#8fa1b3; }
+body.dark .lg-sup { color:#67d4a4; }
+body.dark .lg-out { color:#e8b173; }
+body.dark .sched-row { background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.1); border-radius:10px; }
+body.dark .log-table td,body.dark .log-table th { border-color:rgba(255,255,255,0.1); color:#c2d0dd; }
+body.dark .log-ERR { color:#e89b9b; font-weight:bold; }
+body.dark .log-WARN { color:#e8b173; }
+body.dark .det-rom { font-family:Consolas,monospace; font-size:11px; color:#8fa1b3; }
+)rawliteral";
+
+// ======================================================
+//  HTML-ШАБЛОНЫ
+// ======================================================
+
+// ======================================================
 //  ДАШБОРД
 // ======================================================
 const char DASHBOARD_HTML[] PROGMEM = R"rawliteral(
@@ -92,7 +218,7 @@ h1 { font-size:20px; border-bottom:2px solid #00ff8844; padding-bottom:12px; mar
 @keyframes blink { 50% { opacity:0.35; } }
 .row.bypass-on { background:#ff444422; border:1px solid #ff4444; border-radius:6px; padding:4px 6px; }
 .row.bypass-on label { color:#ff8888; font-weight:bold; }
-.sensors-display { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:10px 0; }
+.sensors-display { display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px; margin:10px 0; }
 .sensor-item { background:#0a0a0a; padding:10px; border-radius:8px; border:1px solid #00ff8844; }
 .sensor-item .name { color:#ffaa00; font-size:12px; }
 .sensor-item .value { font-size:22px; font-weight:bold; }
@@ -115,6 +241,8 @@ input[type=range] { width:100%; accent-color:#00ff88; }
 .mode-row { display:flex; gap:6px; justify-content:center; margin:10px 0; }
 .mode-btn { flex:1; background:#0a0a0a; border:1px solid #00ff8844; color:#8888aa; padding:8px 0; border-radius:8px; cursor:pointer; font-size:13px; font-weight:bold; }
 .mode-btn.active { background:#00ff8822; border-color:#00ff88; color:#00ff88; }
+.season-line { font-size:12px; color:#8888aa; margin:2px 0 8px; }
+.season-line .badge { margin-left:8px; }
 .proc-grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:10px 0; }
 .proc-card { background:#0a0a0a; border:1px solid #00ff8844; border-radius:8px; padding:10px; font-size:12px; }
 .proc-card .pname { color:#ffaa00; font-size:13px; margin-bottom:5px; }
@@ -154,13 +282,15 @@ input[type=range] { width:100%; accent-color:#00ff88; }
 <h1><span class='em'>🌀</span><span class='asc'>[VENT]</span> УПРАВЛЕНИЕ ВЕНТИЛЯЦИЕЙ</h1>
 <div class='statusbar'>
 IP: <span id='ip'>__IP__</span> | <span id='time'>--</span> <span id='ntp' class='badge warn'>NTP</span> <span id='mqtt' class='badge warn'>MQTT</span><br>
-<span id='wifiWrap'><span id='wifi'>...</span> | </span>FW: <span id='fw'>-</span> | Режим: <span id='mode'>-</span> | RAM: <span id='heap' title='минимум с загрузки'>-</span> | Аптайм: <span id='up'>-</span>
+<span id='wifiWrap'><span id='wifi'>...</span> | </span>FW: <span id='fw'>-</span> | Режим: <span id='mode'>-</span> | RAM: <span id='heap' title='минимум с загрузки'>-</span> | Аптайм: <span id='up'>-</span><br>
+<span id='reboots'>-</span> перезагрузок | Причина: <span id='resetReason'>-</span>
 </div>
 <div id='bypassBanner' class='bypass-banner' style='display:none'><span class='em'>⚠️</span><span class='asc'>[!]</span> СЕРВИСНЫЙ РЕЖИМ — защиты нагрева отключены</div>
 <div id='alarms' class='alarms' style='display:none'></div>
 <div class='sensors-display'>
 <div class='sensor-item off' id='s0'><div class='name' id='srole0'>Датчик 1</div><div class='value' id='sval0'>--.-</div><div class='status' id='sst0'>°C</div></div>
 <div class='sensor-item off' id='s1'><div class='name' id='srole1'>Датчик 2</div><div class='value' id='sval1'>--.-</div><div class='status' id='sst1'>°C</div></div>
+<div class='sensor-item off' id='s2'><div class='name' id='srole2'>Датчик 3</div><div class='value' id='sval2'>--.-</div><div class='status' id='sst2'>°C</div></div>
 </div>
 <div class='hist-card'>
 <div class='hist-title'>Температуры за 24 ч<span class='hist-legend'><span class='lg-sup'>— приток</span> <span class='lg-out'>— выход</span></span></div>
@@ -176,6 +306,12 @@ IP: <span id='ip'>__IP__</span> | <span id='time'>--</span> <span id='ntp' class
 <button class='mode-btn' id='m1' onclick='setMode(1)'>MANUAL</button>
 <button class='mode-btn' id='m2' onclick='setMode(2)'>AUTO</button>
 </div>
+<div class='mode-row'>
+<button class='mode-btn' id='sm0' onclick='setSeason(0)'>Сезон: Авто</button>
+<button class='mode-btn' id='sm1' onclick='setSeason(1)'>❄️ Зима</button>
+<button class='mode-btn' id='sm2' onclick='setSeason(2)'>☀️ Лето</button>
+</div>
+<div class='season-line'>Активный сезон: <span id='seasonState'>-</span> <span id='purgeBadge' class='badge ok' style='display:none'>продувка…</span></div>
 <div class='proc-grid'>
 <div class='proc-card'>
 <div class='pname'><span class='em'>🌬️</span><span class='asc'>[DMP]</span> Клапан: <span id='dState'>-</span></div>
@@ -189,15 +325,6 @@ IP: <span id='ip'>__IP__</span> | <span id='time'>--</span> <span id='ntp' class
 </div>
 </div>
 <div class='relay-status' id='relays'></div>
-<div class='encoder-container'>
-<div class='encoder-ticks'></div>
-<div class='encoder-indicator' id='encInd'></div>
-<div class='encoder-btn' id='encBtn'>SW</div>
-</div>
-<div class='info-grid'>
-<div class='info-item'><div class='info-label'>Позиция</div><div class='info-value' id='encPos'>0</div></div>
-<div class='info-item'><div class='info-label'>Последний шаг</div><div class='info-value' id='encDelta'>0</div></div>
-</div>
 <div class='ota-section'>
 <h3><span class='em'>📡</span><span class='asc'>[OTA]</span> ОБНОВЛЕНИЕ ПРОШИВКИ (OTA)</h3>
 <button class='ota-btn' id='otaBtn' onclick="document.getElementById('otaFile').click()"><span class='em'>📤</span><span class='asc'>[UP]</span> Выбрать файл (.bin)</button>
@@ -222,9 +349,11 @@ function reboot(){if(confirm('Перезагрузить устройство?')
 function setMode(m){post({cmd:'mode',mode:m});}
 function setDamper(o){post({cmd:'damper',open:o});}
 function setHeat(n){post({cmd:'heat',stages:n});}
+function setSeason(s){post({cmd:'season',season:s});}
 function buildRelays(roles){
 const c=document.getElementById('relays');
-if(c.children.length===4)return;
+if(c.dataset.roles===JSON.stringify(roles))return;
+c.dataset.roles=JSON.stringify(roles);
 c.innerHTML='';
 for(let i=0;i<4;i++){
 const d=document.createElement('div');
@@ -253,9 +382,15 @@ hp.title='Свободно: '+(d.heap/1024).toFixed(1)+' КБ, минимум с
 hp.style.color=T?'':((d.heap<40000||d.heapMin<30000)?'#ff8888':'');
 const u=d.uptime||0;
 document.getElementById('up').textContent=Math.floor(u/86400)+'д '+String(Math.floor(u%86400/3600)).padStart(2,'0')+':'+String(Math.floor(u%3600/60)).padStart(2,'0');
+document.getElementById('reboots').textContent=d.reboots||0;
+document.getElementById('resetReason').textContent=d.resetReason||'?';
 document.getElementById('mode').textContent=d.mode;
 const modes=['OFF','MANUAL','AUTO'];
 for(let i=0;i<3;i++)document.getElementById('m'+i).className='mode-btn'+(d.mode===modes[i]?' active':'');
+const seasons=['Авто','❄️ Зима','☀️ Лето'];
+for(let i=0;i<3;i++)document.getElementById('sm'+i).className='mode-btn'+((d.seasonMode||0)===i?' active':'');
+document.getElementById('seasonState').textContent=d.winter?(T?'WINTER':'❄️ Зима'):(T?'SUMMER':'☀️ Лето');
+document.getElementById('purgeBadge').style.display=d.purge?'inline-block':'none';
 document.getElementById('dState').textContent=d.damper.state;
 document.getElementById('dLim').textContent='откр:'+(d.damper.open?(T?'+':'✓'):(T?'-':'—'))+' закр:'+(d.damper.closed?(T?'+':'✓'):(T?'-':'—'));
 document.getElementById('hStages').textContent=d.heat.stages;
@@ -264,11 +399,11 @@ const al=document.getElementById('alarms');
 if(d.alarms&&d.alarms.length){al.style.display='block';al.innerHTML=d.alarms.map(a=>(a.b?(T?'[!!] ':'⛔ '):(T?'[!] ':'⚠️ '))+a.t).join('<br>');}
 else al.style.display='none';
 document.getElementById('bypassBanner').style.display=d.serviceBypass?'block':'none';
-for(let i=0;i<2;i++){
-document.getElementById('srole'+i).textContent='Датчик '+(i+1)+' — '+d.sensorRoles[i];
-const el=document.getElementById('s'+i);
-if(d.tempFound[i]){document.getElementById('sval'+i).textContent=d.temps[i].toFixed(1);document.getElementById('sst'+i).textContent=T?'°C OK':'°C ✅';el.className='sensor-item';}
-else{document.getElementById('sval'+i).textContent='--.-';document.getElementById('sst'+i).textContent=T?'[x] нет датчика':'❌ нет датчика';el.className='sensor-item off';}
+for(let i=0;i<3;i++){
+  document.getElementById('srole'+i).textContent='Датчик '+(i+1)+' — '+d.sensorRoles[i];
+  const el=document.getElementById('s'+i);
+  if(d.tempFound[i]){document.getElementById('sval'+i).textContent=d.temps[i].toFixed(1);document.getElementById('sst'+i).textContent=T?'°C OK':'°C ✅';el.className='sensor-item';}
+  else{document.getElementById('sval'+i).textContent='--.-';document.getElementById('sst'+i).textContent=T?'[x] нет датчика':'❌ нет датчика';el.className='sensor-item off';}
 }
 document.getElementById('fanText').textContent=d.fan+'%';
 document.getElementById('fanBar').style.width=d.fan+'%';
@@ -390,10 +525,13 @@ a.back { color:#00ff88; text-decoration:none; font-size:13px; }
 <div class='group'><h2><span class='em'>🔌</span><span class='asc'>[DEV]</span> Устройства и роли</h2>
 <div class='row'><label>LCD-дисплей</label><input type='checkbox' id='lcd_enabled'></div>
 <div class='row'><label>Датчики температуры</label><input type='checkbox' id='sensors_enabled'></div>
-<div class='row'><label>Датчик 1 — роль</label><select id='sensor_role0'><option value='0'>Не используется</option><option value='1'>Приток / наружный</option><option value='2'>Выход</option></select></div>
-<div class='row'><label>Датчик 2 — роль</label><select id='sensor_role1'><option value='0'>Не используется</option><option value='1'>Приток / наружный</option><option value='2'>Выход</option></select></div>
+<div class='hint'>Каждому найденному датчику назначается роль — привязка по уникальному ROM сохраняет её при переподключении датчиков местами. Список обновляется при сканировании шины.</div>
+<div id='detList'><div class='hint'>Датчики не найдены…</div></div>
 <div class='row'><label>Калибровка датчика 1, °C</label><input type='number' step='0.1' id='sensor_offset0' min='-10' max='10'></div>
 <div class='row'><label>Калибровка датчика 2, °C</label><input type='number' step='0.1' id='sensor_offset1' min='-10' max='10'></div>
+<div class='row'><label>Калибровка датчика 3, °C</label><input type='number' step='0.1' id='sensor_offset2' min='-10' max='10'></div>
+<div class='row'><label>Уведомлять о перегреве стабилизатора</label><input type='checkbox' id='vreg_alarm_enabled'></div>
+<div class='row'><label>Порог перегрева стабилизатора, °C</label><input type='number' step='1' id='vreg_alarm_temp' min='30' max='120'></div>
 <div class='row'><label>Реле 1 — роль</label><select id='relay_role0'><option value='0'>Не используется</option><option value='1'>Питание вентилятора</option><option value='2'>Клапан</option><option value='3'>Нагрев ступень 1</option><option value='4'>Нагрев ступень 2</option><option value='5'>AUX</option></select></div>
 <div class='row'><label>Реле 2 — роль</label><select id='relay_role1'><option value='0'>Не используется</option><option value='1'>Питание вентилятора</option><option value='2'>Клапан</option><option value='3'>Нагрев ступень 1</option><option value='4'>Нагрев ступень 2</option><option value='5'>AUX</option></select></div>
 <div class='row'><label>Реле 3 — роль</label><select id='relay_role2'><option value='0'>Не используется</option><option value='1'>Питание вентилятора</option><option value='2'>Клапан</option><option value='3'>Нагрев ступень 1</option><option value='4'>Нагрев ступень 2</option><option value='5'>AUX</option></select></div>
@@ -423,6 +561,14 @@ a.back { color:#00ff88; text-decoration:none; font-size:13px; }
 <div class='hint'>Концевики: GPIO4 (открыт), GPIO5 (закрыт) — сухие контакты на GND. Режим использования концевиков — в группе «Устройства и роли». Привод пружинный: реле включено = клапан открывается.</div>
 </div>
 
+<div class='group'><h2><span class='em'>🌗</span><span class='asc'>[SEAS]</span> Сезон (Зима/Лето)</h2>
+<div class='row'><label>Сезонный режим</label><select id='season_mode'><option value='0'>Авто (по притоку)</option><option value='1'>Зима</option><option value='2'>Лето</option></select></div>
+<div class='row'><label>Входить в зиму при притоке ≤, °C</label><input type='number' step='0.5' id='winter_on_temp' min='-30' max='30'></div>
+<div class='row'><label>Переходить в лето при притоке ≥, °C</label><input type='number' step='0.5' id='winter_off_temp' min='-30' max='30'></div>
+<div class='row'><label>Текущий сезон</label><span id='seasonNow'>-</span></div>
+<div class='hint'>Летом нагрев полностью запрещён (кроме сервисного обхода). Автопереключение оценивается только при работающем вентиляторе: после стоянки датчик притока показывает тепло помещения.</div>
+</div>
+
 <div class='group'><h2><span class='em'>🤖</span><span class='asc'>[AUTO]</span> Автоматика</h2>
 <div class='row'><label>Скорость вентилятора в AUTO, %</label><input type='number' id='auto_fan_speed' min='0' max='100'></div>
 <div class='row'><label>Порог начала нагрева (приток ниже), °C</label><input type='number' step='0.5' id='heat_min_temp'></div>
@@ -430,14 +576,23 @@ a.back { color:#00ff88; text-decoration:none; font-size:13px; }
 <div class='row'><label>Гистерезис, °C</label><input type='number' step='0.5' id='hysteresis'></div>
 <div class='row'><label>Порог 2-й ступени ниже 1-й, °C</label><input type='number' step='0.5' id='stage2_delta'></div>
 <div class='row'><label>Предел перегрева выхода, °C</label><input type='number' step='0.5' id='overheat_limit'></div>
-<div class='row'><label>Выбег вентилятора после нагрева, с</label><input type='number' id='fan_runon_s' min='0' max='600'></div>
+<div class='row' id='rowRunon'><label id='lblRunon'>Выбег вентилятора после нагрева, с</label><input type='number' id='fan_runon_s' min='0' max='600'></div>
+<div class='row'><label>Скорость при продувке, %</label><input type='number' id='purge_fan_speed' min='10' max='100'></div>
+<div class='row'><label>Умная продувка (по дельте выхода)</label><input type='checkbox' id='smart_purge_enabled' onchange='togglePurgeMode()'></div>
+<div class='row' id='rowDelta' style='display:none'><label>Остудить выход за продувку, °C</label><input type='number' step='0.5' id='purge_delta_temp' min='1' max='30'></div>
+<div class='hint' id='purgeHint' style='display:none'>Умная продувка: финиш, когда выход остыл на дельту (оценка не раньше 60 с — инертность). Не остыл за «макс. время» → залипание реле и постоянный обдув. Если нагреватель физически не грел (выход ≈ приток) — обычная продувка по времени.</div>
+<div class='row'><label>Динамический режим (полоса на выходе)</label><input type='checkbox' id='outlet_control_enabled'></div>
+<div class='row'><label>Выход ниже — нагрев вкл, °C</label><input type='number' step='0.5' id='outlet_min_temp' min='-30' max='90'></div>
+<div class='row'><label>Выход выше — нагрев выкл, °C</label><input type='number' step='0.5' id='outlet_max_temp' min='-30' max='90'></div>
+<div class='hint'>Динамический режим: при достижении максимума на выходе нагрев отключается и ждёт остывания до минимума (анти-перегрев даже на 1-й ступени). Скорость продувки — вентилятор при охлаждении нагревателя после выключения.</div>
 <div class='row' id='bypassRow'><label>Сервисный обход блокировок</label><input type='checkbox' id='service_bypass' onchange='bypassMark()'></div>
 <div class='row'><label>Восстанавливать состояние после перезагрузки</label><input type='checkbox' id='restore_state'></div>
 <div class='row'><label>Детекция залипшего реле нагрева</label><input type='checkbox' id='stuck_detect_enabled'></div>
 <div class='row'><label>Защита от замораживания выхода</label><input type='checkbox' id='freeze_enabled'></div>
 <div class='row'><label>Порог замораживания выхода, °C</label><input type='number' step='0.5' id='freeze_limit' min='-30' max='30'></div>
 <div class='row'><label>Погодозависимая уставка (AUTO)</label><input type='checkbox' id='weather_enabled'></div>
-<div class='row'><label>Коэффициент кривой (0–3)</label><input type='number' step='0.1' id='weather_k' min='0' max='3'></div>
+<div class='row'><label>Коэффициент кривой (0–3)*</label><input type='number' step='0.1' id='weather_k' min='0' max='3'></div>
+<div class='hint'>* Погодозависимая уставка: цель нагрева в AUTO = уставка + k·(уставка − tприток), ограничена ±[10;+15]°C. Действует только в AUTO при включённой опции.</div>
 <div class='hint' style='color:#ff8888'><span class='em'>⚠️</span><span class='asc'>[!]</span> Обход отключает защиты нагрева (обдув, перегрев, исправность датчиков). Включать только на время пусконаладки!</div>
 <div class='hint'>AUTO: вентилятор работает с заданной скоростью, клапан открыт. Нагрев начинается, когда приток опускается ниже «порога начала нагрева», и ступенями держит температуру на уставке. Ступень 1 включается ниже (уставка − гистерезис), ступень 2 — ещё ниже на «порог 2-й ступени». В MANUAL порог не действует.</div>
 </div>
@@ -480,14 +635,16 @@ a.back { color:#00ff88; text-decoration:none; font-size:13px; }
 <div class='row'><label>Клапан (открыт/закрыт)</label><input type='checkbox' id='notify_damper'></div>
 <div class='row'><label>Загрузка устройства</label><input type='checkbox' id='notify_boot'></div>
 <div class='row'><label>Сеть (Wi-Fi/MQTT)</label><input type='checkbox' id='notify_net'></div>
+<div class='row'><label>Продувка вентилятора (старт/финиш)</label><input type='checkbox' id='notify_purge'></div>
 <div class='hint'>По умолчанию выключено. Токен создаётся в Gotify: Apps → Create Application. Очередь до 8 сообщений; при недоступности сервера сообщения теряются с записью в лог. Кнопка «Тестовое сообщение» отправляет пробное уведомление с сохранёнными настройками (работает даже при выключенных уведомлениях; сначала сохраните изменения).</div>
 </div>
 
 <div class='group'><h2><span class='em'>🎨</span><span class='asc'>[UI]</span> Интерфейс</h2>
-<div class='row'><label>Оформление веб-интерфейса</label><select id='ui_theme' onchange='previewTheme(this.value)'><option value='0'>Неон (текущий)</option><option value='1'>Терминал (ч/б)</option></select></div>
+<div class='row'><label>Оформление веб-интерфейса</label><select id='ui_theme' onchange='previewTheme(this.value)'><option value='0'>Неон (текущий)</option><option value='1'>Терминал (ч/б)</option><option value='2'>Светлая</option><option value='3'>Тёмная (стекло)</option></select></div>
 <div class='row'><label>LCD: часы в дежурном режиме</label><input type='checkbox' id='lcd_clock_enabled'></div>
 <div class='row'><label>Период показа часов на LCD, с</label><input type='number' id='lcd_clock_period_s' min='5' max='600'></div>
 <div class='row'><label>Таймаут подсветки LCD, с (0 = всегда вкл)</label><input type='number' id='lcd_backlight_timeout_s' min='0' max='3600'></div>
+<div class='row'><label>Перезагрузок с учёта: <span id='rebootCount'>-</span></label><button class='testbtn' onclick='resetRebootCount()'>Сбросить счётчик</button></div>
 <div class='row'><label>Веб-интерфейс и API</label><input type='checkbox' id='web_enabled'></div>
 <div class='hint'>Выключение отключает веб-интерфейс и API по сети. Включить обратно: меню LCD «Web» или MQTT-команда ventilation/cmd/web ON. OTA-обновление по сети (espota) продолжает работать.</div>
 <div class='hint'>Выбор темы применяется к обеим страницам после сохранения. Часы и дата показываются на главном экране LCD ~3 с с заданным периодом; блокирующие аварии важнее часов.</div>
@@ -515,8 +672,8 @@ a.back { color:#00ff88; text-decoration:none; font-size:13px; }
 <div id='toast'></div>
 <script>
 const STR=['wifi_ssid','wifi_pass','hostname','ap_ssid','ap_pass','ntp_server','timezone','syslog_ip','mqtt_server','mqtt_user','mqtt_pass','mqtt_topic','mqtt_discovery','gotify_server','gotify_token'];
-const NUM=['ntp_interval_min','syslog_port','damper_timeout_s','auto_fan_speed','fan_runon_s','heat_min_temp','supply_setpoint','hysteresis','stage2_delta','overheat_limit','mqtt_port','mqtt_interval_s','gotify_port','lcd_clock_period_s','sensor_offset0','sensor_offset1','lcd_backlight_timeout_s','freeze_limit','filter_hours_limit','weather_k'];
-const BOOL=['lcd_enabled','sensors_enabled','syslog_enabled','serial_debug','service_bypass','mqtt_enabled','gotify_enabled','notify_alarms','notify_mode','notify_heat','notify_damper','notify_boot','notify_net','lcd_clock_enabled','restore_state','stuck_detect_enabled','freeze_enabled','weather_enabled','sched_enabled','web_enabled','api_control_enabled'];
+const NUM=['ntp_interval_min','syslog_port','damper_timeout_s','auto_fan_speed','fan_runon_s','heat_min_temp','supply_setpoint','hysteresis','stage2_delta','overheat_limit','mqtt_port','mqtt_interval_s','gotify_port','lcd_clock_period_s','sensor_offset0','sensor_offset1','sensor_offset2','lcd_backlight_timeout_s','freeze_limit','filter_hours_limit','weather_k','winter_on_temp','winter_off_temp','purge_fan_speed','outlet_min_temp','outlet_max_temp','purge_delta_temp','vreg_alarm_temp'];
+const BOOL=['lcd_enabled','sensors_enabled','syslog_enabled','serial_debug','service_bypass','mqtt_enabled','gotify_enabled','notify_alarms','notify_mode','notify_heat','notify_damper','notify_boot','notify_net','lcd_clock_enabled','restore_state','stuck_detect_enabled','freeze_enabled','weather_enabled','sched_enabled','web_enabled','api_control_enabled','outlet_control_enabled','smart_purge_enabled','vreg_alarm_enabled','notify_purge'];
 function tok(){return localStorage.getItem('ventApiToken')||'';}
 function apiPost(url,body){
 return fetch(url,{method:'POST',headers:{'Content-Type':'application/json','X-API-Key':tok()},body:JSON.stringify(body)}).then(r=>{
@@ -547,19 +704,63 @@ rows.push({days:days,start:t2min(d.querySelector('.s-start').value),end:t2min(d.
 }
 return rows;
 }
-const SEL=['sensor_role0','sensor_role1','relay_role0','relay_role1','relay_role2','relay_role3','limits_mode','log_level','ui_theme'];
-function previewTheme(v){document.body.classList.toggle('terminal',v=='1');}
+const SEL=['relay_role0','relay_role1','relay_role2','relay_role3','limits_mode','log_level','ui_theme','season_mode'];
+const ROLE_OPTS=['Не используется','Приток / наружный','Выход','Стабилизатор (инфо)'];
+let lastDet=[],lastTemps=[],lastFound=[],lastBinds=[];
+function buildDetList(det,temps,foundArr){lastDet=det||[];lastTemps=temps||[];lastFound=foundArr||[];renderBinds();}
+function renderBinds(){
+const c=document.getElementById('detList');c.innerHTML='';
+const rows=[];
+lastDet.forEach(s=>rows.push({rom:s.rom,role:s.role,i:s.i,online:true}));
+// сохранённые привязки датчиков, сейчас не на шине — показываем, чтобы не потерять при сохранении
+(lastBinds||[]).forEach(b=>{if(!lastDet.some(s=>s.rom===b.rom))rows.push({rom:b.rom,role:b.role,online:false});});
+if(!rows.length){c.innerHTML="<div class='hint'>Датчики не найдены и привязок нет. Проверьте проводку/подтяжку — шина пересканируется автоматически.</div>";return;}
+rows.forEach(s=>{
+const r=document.createElement('div');r.className='row';
+const lbl=document.createElement('label');
+let txt="<span class='det-rom'>"+s.rom+"</span>";
+if(s.online&&s.i!=null&&lastFound[s.i])txt+=' · '+Number(lastTemps[s.i]).toFixed(1)+' °C';
+if(!s.online)txt+=" <b>(нет на шине)</b>";
+lbl.innerHTML=txt;
+const sel=document.createElement('select');sel.className='det-role';sel.dataset.rom=s.rom;
+ROLE_OPTS.forEach((n,i)=>{const o=document.createElement('option');o.value=i;o.text=n;if(i===s.role)o.selected=true;sel.appendChild(o);});
+r.appendChild(lbl);r.appendChild(sel);c.appendChild(r);
+});
+}
+function collectBinds(){
+const binds=[];
+document.querySelectorAll('#detList .det-role').forEach(sel=>{
+const role=+sel.value;
+if(role>0||true)binds.push({rom:sel.dataset.rom,role:role});
+});
+return binds;
+}
+function previewTheme(v){
+document.body.classList.remove('terminal','light','dark');
+if(v=='1') document.body.classList.add('terminal');
+else if(v=='2') document.body.classList.add('light');
+else if(v=='3') document.body.classList.add('dark');
+}
 function bypassMark(){const on=document.getElementById('service_bypass').checked;document.getElementById('bypassRow').className='row'+(on?' bypass-on':'');document.getElementById('bypassBanner').style.display=on?'block':'none';}
+function togglePurgeMode(){const s=document.getElementById('smart_purge_enabled').checked;document.getElementById('rowDelta').style.display=s?'flex':'none';document.getElementById('purgeHint').style.display=s?'block':'none';document.getElementById('lblRunon').textContent=s?'Макс. время продувки, с':'Выбег вентилятора после нагрева, с';}
 function gotifyTest(){toast('Отправка теста...');post({cmd:'gotify_test'}).then(r=>r.json()).then(res=>{if(res.success)toast('Gotify: доставлено (HTTP 200)');else toast('Gotify: '+(res.error||'ошибка'),true);}).catch(()=>toast('Ошибка сети',true));}
+function resetRebootCount(){post({cmd:'reset_reboots'}).then(()=>toast('Счётчик перезагрузок сброшен'));}
 function toast(t,err){const e=document.getElementById('toast');const T=document.body.classList.contains('terminal');e.textContent=t;e.style.background=T?(err?'#000':'#fff'):(err?'#ff4444':'#00ff88');e.style.color=T?(err?'#fff':'#000'):(err?'#fff':'#0a0a0a');e.style.border=T&&err?'1px solid #fff':'none';e.style.display='block';setTimeout(()=>e.style.display='none',3500);}
 function load(){
+fetch('/api/status').then(r=>r.json()).then(d=>{
+buildDetList(d.det,d.temps,d.tempFound);
+document.getElementById('seasonNow').textContent=d.winter?('Зима'+(d.seasonMode===0?' (авто)':'')):('Лето'+(d.seasonMode===0?' (авто)':''));
+document.getElementById('rebootCount').textContent=d.reboots||0;
+}).catch(()=>{});
 fetch('/api/settings').then(r=>r.json()).then(d=>{
 STR.forEach(k=>{if(d[k]!==undefined)document.getElementById(k).value=d[k];});
 NUM.forEach(k=>{if(d[k]!==undefined)document.getElementById(k).value=d[k];});
 BOOL.forEach(k=>{if(d[k]!==undefined)document.getElementById(k).checked=!!d[k];});
-SEL.forEach(k=>{if(d[k]!==undefined)document.getElementById(k).value=d[k];});
-buildSched(d.sched);
-bypassMark();
+ SEL.forEach(k=>{if(d[k]!==undefined)document.getElementById(k).value=d[k];});
+ previewTheme(document.getElementById('ui_theme').value);
+ buildSched(d.sched);
+ lastBinds=d.binds||[];renderBinds();
+ bypassMark();togglePurgeMode();
 document.getElementById('api_token').value=tok();
 document.getElementById('apiTokenState').textContent=d.api_token_set?'установлен':'нет';
 }).catch(()=>toast('Ошибка загрузки настроек',true));
@@ -570,8 +771,9 @@ const d={};
 STR.forEach(k=>d[k]=document.getElementById(k).value);
 NUM.forEach(k=>d[k]=+document.getElementById(k).value);
 BOOL.forEach(k=>d[k]=document.getElementById(k).checked);
-SEL.forEach(k=>d[k]=+document.getElementById(k).value);
+SEL.forEach(k=>{const el=document.getElementById(k);if(el)d[k]=+el.value;});
 d.sched=collectSched();
+d.binds=collectBinds();
 const tv=document.getElementById('api_token').value;
 if(tv)d.api_token=tv;
 apiPost('/api/settings',d)

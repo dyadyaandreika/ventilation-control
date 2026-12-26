@@ -11,7 +11,7 @@ struct GotifyCfg {
   char server[64];
   uint16_t port;
   char token[64];
-  bool types[6];
+  bool types[NOTIFY_TYPES_COUNT];
 };
 
 struct Msg {
@@ -41,6 +41,7 @@ static void loadCfg(GotifyCfg& d) {
   d.types[NOTIFY_DAMPER] = cfg.notify_damper;
   d.types[NOTIFY_BOOT] = cfg.notify_boot;
   d.types[NOTIFY_NET] = cfg.notify_net;
+  d.types[NOTIFY_PURGE] = cfg.notify_purge;
   settingsUnlock();
 }
 
@@ -51,7 +52,7 @@ void gotifyInit() {
 }
 
 void gotifyNotify(uint8_t type, uint8_t priority, const char* title, const char* fmt, ...) {
-  if (!gc.enabled || type >= 6 || !gc.types[type]) return;
+  if (!gc.enabled || type >= NOTIFY_TYPES_COUNT || !gc.types[type]) return;
   Msg m;
   m.priority = priority;
   strlcpy(m.title, title, sizeof(m.title));

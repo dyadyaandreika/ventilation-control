@@ -12,5 +12,6 @@ int encLastDelta();
 
 // диагностика: счётчик прерываний и сырые уровни каналов
 uint32_t encIsrHits();
+uint32_t encIsrNoise();
 uint8_t encClkLevel();
 uint8_t encDtLevel();

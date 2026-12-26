@@ -36,13 +36,15 @@ static const char* menuItems[] = {
   "Heater",
   "Relay test",
   "Errors",
+  "Season",
   "Web",
   "API",
   "Info"
 };
-static const int ITEMS_COUNT = 9;
+static const int ITEMS_COUNT = 10;
 static int currentItem = 0;
 static unsigned long lastRefresh = 0;
+static bool srvShown = false;   // текущее состояние маркера *SRV* на строке меню
 
 bool uiLcdPresent() { return lcd != nullptr; }
 
@@ -69,6 +71,22 @@ static unsigned long clockUntil = 0;   // окно показа часов на 
 static unsigned long nextClock = 0;
 static unsigned long lastActivity = 0;
 static bool backlightOn = true;
+
+// Неблокирующее отображение сообщений (вместо delay)
+enum class MsgState : uint8_t { NONE = 0, SHOWING };
+static MsgState msgState = MsgState::NONE;
+static bool msgDirty = false;   // нарисовать один раз, не перерисовывать каждый тик (мерцание)
+static unsigned long msgUntil = 0;
+static char msgLine1[17];
+static char msgLine2[17];
+
+static void showMsg(const char* line1, const char* line2, unsigned long duration_ms) {
+  strlcpy(msgLine1, line1, sizeof(msgLine1));
+  strlcpy(msgLine2, line2, sizeof(msgLine2));
+  msgState = MsgState::SHOWING;
+  msgDirty = true;
+  msgUntil = millis() + duration_ms;
+}
 
 static void lcdActivity() {
   lastActivity = millis();
@@ -105,19 +123,20 @@ static void refreshLine1() {
     settingsLock();
     mode = cfg.mode;
     settingsUnlock();
-    lcd->print(mode == MODE_AUTO ? "AUT" : mode == MODE_MANUAL ? "MAN" : "OFF");
-    lcd->print(" F");
-    lcd->print(fanGet());
-    lcd->print(" D");
-    lcd->print(damperAbbrev());
-    lcd->print(" H");
-    lcd->print(heaterGet());
-    lcd->print("  ");
+    // строка статуса + сезон: W(зима)/S(лето); ровно 16 символов, без переполнения на строку 2
+    char l[17];
+    snprintf(l, sizeof(l), "%s F%d D%s H%u %c",
+             mode == MODE_AUTO ? "AUT" : mode == MODE_MANUAL ? "MAN" : "OFF",
+             fanGet(), damperAbbrev(), heaterGet(), automationWinterActive() ? 'W' : 'S');
+    lcd->print(l);
+    for (uint8_t n = strlen(l); n < 16; n++) lcd->print(' ');
   } else {
-    if (sensorPresent(0)) { lcd->print("P:"); lcd->print(sensorTemp(0), 1); }
+    int si = sensorIndexByRole(SENSOR_SUPPLY);
+    int oi = sensorIndexByRole(SENSOR_OUTLET);
+    if (si >= 0 && sensorPresent(si)) { lcd->print("P:"); lcd->print(sensorTemp(si), 1); }
     else lcd->print("P:---");
     lcd->print(" ");
-    if (sensorPresent(1)) { lcd->print("O:"); lcd->print(sensorTemp(1), 1); }
+    if (oi >= 0 && sensorPresent(oi)) { lcd->print("O:"); lcd->print(sensorTemp(oi), 1); }
     else lcd->print("O:---");
     lcd->print("   ");
   }
@@ -137,6 +156,7 @@ void uiLcdShowMain() {
     lcd->setCursor(11, 0);
     lcd->print("*SRV*");
   }
+  srvShown = bypass;
   refreshLine1();
 }
 
@@ -174,20 +194,18 @@ static int selectSubmenu(const char* title, const char* const* opts, int count, 
 }
 
 static void showLocked() {
-  lcd->clear();
-  lcd->setCursor(0, 0);
-  lcd->print("Only in MANUAL");
-  delay(1500);
+  showMsg("Only in MANUAL", "", 1500);
 }
 
 static void fanSpeedMenu() {
+  int target = fanGet();
   lcd->clear();
   lcd->setCursor(0, 0);
   lcd->print("FAN SPEED");
   lcd->setCursor(0, 1);
   lcd->print("Speed: ");
-  lcd->print(fanGet());
-  lcd->print("%");
+  lcd->print(target);
+  lcd->print("%    ");
   encClickTake();
   encLongTake();
   encoderRead();
@@ -196,22 +214,22 @@ static void fanSpeedMenu() {
     int delta = encoderRead();
     if (delta != 0) {
       lcdActivity();
-      int newSpeed = constrain(fanGet() + delta * 5, 0, 100);
-      if (newSpeed != fanGet() && automationFanRequest(newSpeed)) {
-        lcd->setCursor(0, 1);
-        lcd->print("Speed: ");
-        lcd->print(fanGet());
-        lcd->print("% ");
-      }
+      target = constrain(target + delta * 5, 0, 100);
+      automationFanRequest(target);
+      lcd->setCursor(0, 1);
+      lcd->print("Speed: ");
+      lcd->print(target);
+      lcd->print("%    ");
     }
     encoderButtonTick();
     if (encPressed()) lcdActivity();
     if (encClickTake()) {
-      automationFanRequest(fanGet() > 0 ? 0 : 50);
+      target = target > 0 ? 0 : 50;
+      automationFanRequest(target);
       lcd->setCursor(0, 1);
       lcd->print("Speed: ");
-      lcd->print(fanGet());
-      lcd->print("% ");
+      lcd->print(target);
+      lcd->print("%    ");
     }
     if (encLongTake()) break;
     vTaskDelay(5 / portTICK_PERIOD_MS);
@@ -223,10 +241,7 @@ static void showErrors() {
   AlarmItem list[12];
   int n = alarmsCollect(list, 12);
   if (n == 0) {
-    lcd->clear();
-    lcd->setCursor(0, 0);
-    lcd->print("No errors");
-    delay(1500);
+    showMsg("No errors", "", 1500);
     return;
   }
   int cur = 0;
@@ -322,7 +337,7 @@ void uiLcdInit() {
   }
 
   Wire.begin(I2C_SDA_PIN, I2C_SCL_PIN);
-  delay(100);
+  yield();   // не блокируем Core, даём lwIP подышать
   uint8_t addr = scanI2CAddress();
   if (addr == 0) {
     LOGW("LCD: не найден на I2C, работаем без дисплея");
@@ -343,6 +358,25 @@ void uiLcdInit() {
 }
 
 void uiLcdTick() {
+  // Неблокирующее отображение сообщений
+  if (msgState == MsgState::SHOWING && millis() >= msgUntil) {
+    msgState = MsgState::NONE;
+    uiLcdShowMain();
+  }
+  if (msgState == MsgState::SHOWING && lcd) {
+    if (msgDirty) {
+      msgDirty = false;
+      lcd->clear();
+      lcd->setCursor(0, 0);
+      lcd->print(msgLine1);
+      if (msgLine2[0]) {
+        lcd->setCursor(0, 1);
+        lcd->print(msgLine2);
+      }
+    }
+    return;
+  }
+
   int delta = encoderRead();
   if (delta != 0 && lcd) {
     lcdActivity();
@@ -387,6 +421,16 @@ void uiLcdTick() {
     lastRefresh = millis();
     statusPhase = !statusPhase;
     refreshLine1();
+    // маркер сервисного режима обновляем и без навигации (обход могли переключить из веб/MQTT)
+    bool bypass;
+    settingsLock();
+    bypass = cfg.service_bypass;
+    settingsUnlock();
+    if (bypass != srvShown) {
+      srvShown = bypass;
+      lcd->setCursor(11, 0);
+      lcd->print(bypass ? "*SRV*" : "     ");
+    }
   }
 
   if (encClickTake()) {
@@ -423,12 +467,7 @@ void uiLcdTick() {
         if (sel >= 0) {
           automationHeatRequest((uint8_t)sel);
           if (sel > 0 && automationHeatBlockReason()) {
-            lcd->clear();
-            lcd->setCursor(0, 0);
-            lcd->print("BLOCKED:");
-            lcd->setCursor(0, 1);
-            lcd->print(automationHeatBlockReason());
-            delay(1500);
+            showMsg("BLOCKED:", automationHeatBlockReason(), 1500);
           }
         }
         break;
@@ -450,6 +489,17 @@ void uiLcdTick() {
         showErrors();
         break;
       case 6: {
+        bool winterNow = automationWinterActive();
+        uint8_t sm;
+        settingsLock();
+        sm = cfg.season_mode;
+        settingsUnlock();
+        const char* opts[] = {"Auto", "Winter", "Summer"};
+        int sel = selectSubmenu("SEASON", opts, 3, sm);
+        if (sel >= 0) automationSetSeason((uint8_t)sel);
+        break;
+      }
+      case 7: {
         bool webOn;
         settingsLock();
         webOn = cfg.web_enabled;
@@ -465,7 +515,7 @@ void uiLcdTick() {
         }
         break;
       }
-      case 7: {
+      case 8: {
         bool apiOn;
         settingsLock();
         apiOn = cfg.api_control_enabled;
@@ -491,10 +541,6 @@ void uiLcdTick() {
   if (encLongTake()) {
     if (!lcd) return;
     lcdActivity();
-    lcd->clear();
-    lcd->setCursor(0, 0);
-    lcd->print("BACK");
-    delay(500);
-    uiLcdShowMain();
+    showMsg("BACK", "", 500);
   }
 }

@@ -17,8 +17,9 @@ private:
   static RotaryEncoder* instance;
   static void isrThunk() { if (instance) instance->isr(); }
 public:
+  volatile unsigned long lastIsrUs;
   RotaryEncoder(uint8_t clk, uint8_t dt)
-      : pinClk(clk), pinDt(dt), state(0), steps(0) {}
+      : pinClk(clk), pinDt(dt), state(0), steps(0), lastIsrUs(0) {}
 
   void begin() {
     pinMode(pinClk, INPUT_PULLUP);
@@ -45,6 +46,12 @@ public:
 
 private:
   void isr() {
+    // EMI-шквал (например, при щелчке реле) может генерировать тысячи
+    // прерываний и ловить interrupt watchdog. Реальный EC11 на макс. скорости
+    // даёт фронты не чаще ~раз в 500 мкс, поэтому edges <100 мкс apart — шум.
+    unsigned long now = micros();
+    if (now - lastIsrUs < 100) { isrNoise++; return; }
+    lastIsrUs = now;
     isrHits++;
     uint8_t s = (digitalRead(pinClk) << 1) | digitalRead(pinDt);
     steps += TRANS[(state << 2) | s];
@@ -52,6 +59,7 @@ private:
   }
 public:
   static volatile uint32_t isrHits;
+  static volatile uint32_t isrNoise;
 };
 
 const int8_t RotaryEncoder::TRANS[16] = {
@@ -63,6 +71,7 @@ const int8_t RotaryEncoder::TRANS[16] = {
 
 RotaryEncoder* RotaryEncoder::instance = nullptr;
 volatile uint32_t RotaryEncoder::isrHits = 0;
+volatile uint32_t RotaryEncoder::isrNoise = 0;
 static RotaryEncoder encoder(ENC_CLK_PIN, ENC_DT_PIN);
 static EventButton encoderButton(ENC_SW_PIN);
 
@@ -120,5 +129,6 @@ int32_t encPosition()  { return position; }
 int encLastDelta()     { return lastDelta; }
 
 uint32_t encIsrHits()  { return RotaryEncoder::isrHits; }
+uint32_t encIsrNoise() { return RotaryEncoder::isrNoise; }
 uint8_t encClkLevel()  { return digitalRead(ENC_CLK_PIN); }
 uint8_t encDtLevel()   { return digitalRead(ENC_DT_PIN); }

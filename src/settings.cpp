@@ -2,7 +2,7 @@
 #include "pins.h"
 #include <Preferences.h>
 #include <string.h>
-
+#include "sensors.h"
 // Опциональный локальный файл с реальными значениями (в .gitignore).
 // Без него дефолты нейтральные: первый старт разворачивает точку доступа,
 // сеть и всё остальное настраиваются через веб-интерфейс.
@@ -74,6 +74,13 @@ void settingsDefaults(Settings& s) {
   s.web_enabled = true;
   s.api_control_enabled = true;
   s.api_token[0] = '\0';
+  s.sensor3_role = SENSOR_VREG;
+  s.sensor3_offset = 0.0f;
+
+  // ROM-адреса датчиков: 0 = не привязан
+  memset(s.sensor_rom, 0, sizeof(s.sensor_rom));
+  memset(s.bind_role, 0, sizeof(s.bind_role));
+
   s.supply_setpoint = 15.0f;
   s.hysteresis = 2.0f;
   s.stage2_delta = 3.0f;
@@ -110,6 +117,20 @@ void settingsDefaults(Settings& s) {
   s.notify_damper = false;
   s.notify_boot = true;
   s.notify_net = false;
+
+  s.season_mode = 0;        // авто
+  s.season_winter = true;   // стартовое решение авто — зима (безопаснее для морозов)
+  s.winter_on_temp = 8.0f;
+  s.winter_off_temp = 12.0f;
+  s.purge_fan_speed = 30;
+  s.outlet_control_enabled = false;
+  s.outlet_min_temp = 30.0f;
+  s.outlet_max_temp = 45.0f;
+  s.smart_purge_enabled = false;
+  s.purge_delta_temp = 5.0f;
+  s.vreg_alarm_enabled = true;
+  s.vreg_alarm_temp = 60.0f;
+  s.notify_purge = true;
 }
 
 void settingsInit() {
@@ -122,6 +143,40 @@ void settingsInit() {
   if (len < sizeof(uint16_t) || cfg.version != SETTINGS_VERSION) {
     settingsDefaults(cfg);
   }
+  // миграция: старые ролевые поля -> bind_role (ром, если известен, уже в sensor_rom)
+  bool anyBind = cfg.bind_role[0] || cfg.bind_role[1] || cfg.bind_role[2];
+  if (!anyBind) {
+    cfg.bind_role[0] = cfg.sensor_role[0];
+    cfg.bind_role[1] = cfg.sensor_role[1];
+    cfg.bind_role[2] = cfg.sensor3_role;
+  }
+}
+
+uint8_t settingsBindRole(uint8_t slot) {
+  uint8_t r = 0;
+  if (slot < MAX_SENSORS) {
+    settingsLock();
+    r = cfg.bind_role[slot];
+    settingsUnlock();
+  }
+  return r;
+}
+
+void settingsBindRom(uint8_t slot, uint8_t out[8]) {
+  memset(out, 0, 8);
+  if (slot < MAX_SENSORS) {
+    settingsLock();
+    memcpy(out, cfg.sensor_rom[slot], 8);
+    settingsUnlock();
+  }
+}
+
+void settingsSetBind(uint8_t slot, const uint8_t rom[8], uint8_t role) {
+  if (slot >= MAX_SENSORS) return;
+  settingsLock();
+  memcpy(cfg.sensor_rom[slot], rom, 8);
+  cfg.bind_role[slot] = role;
+  settingsUnlock();
 }
 
 // Вызывать БЕЗ удержания блокировки: копирование под lock, запись NVS вне lock
@@ -146,6 +201,7 @@ const char* sensorRoleName(uint8_t role) {
   switch (role) {
     case SENSOR_SUPPLY: return "Приток";
     case SENSOR_OUTLET: return "Выход";
+    case SENSOR_VREG:   return "Стабилизатор";
     default: return "Не исп.";
   }
 }
@@ -180,12 +236,17 @@ int relayIndexByRole(uint8_t role) {
   return idx;
 }
 
-int sensorIndexByRole(uint8_t role) {
-  int idx = -1;
-  settingsLock();
-  for (int i = 0; i < 2; i++) {
-    if (cfg.sensor_role[i] == role) { idx = i; break; }
+// sensorIndexByRole реализован в sensors.cpp — роль привязана к ROM найденного датчика
+
+// Строка ROM целиком: 16 hex-символов ("28FFAABBCCDDEEFF")
+void sensorRomString(int idx, char* out, size_t len) {
+  if (idx < 0 || idx >= MAX_SENSORS) {
+    strlcpy(out, "none", len);
+    return;
   }
-  settingsUnlock();
-  return idx;
+  uint8_t rom[8];
+  settingsBindRom((uint8_t)idx, rom);
+  if (rom[0] == 0) { strlcpy(out, "none", len); return; }
+  snprintf(out, len, "%02X%02X%02X%02X%02X%02X%02X%02X",
+           rom[0], rom[1], rom[2], rom[3], rom[4], rom[5], rom[6], rom[7]);
 }

@@ -89,6 +89,7 @@ void statsResetHours() {
 }
 
 uint32_t statsReboots() { return st.reboots; }
+void statsResetReboots() { st.reboots = 0; statsSave(); LOGI("Счётчик перезагрузок сброшен"); }
 const char* statsResetReason() { return reason; }
 float statsFanHours() { return st.fanSec / 3600.0f; }
 float statsHeatHours() { return st.heatSec / 3600.0f; }
