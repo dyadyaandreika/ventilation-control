@@ -243,6 +243,16 @@ static void sendDiscovery() {
     d["ic"] = "mdi:radiator";
     pubDisc("select", "heat", d);
   }
+  { // switch: питание (вкл/выкл) — для функции on/off у яндексовских устройств
+    JsonDocument d;
+    addCommon(d, "vent_power", "Питание");
+    d["cmd_t"] = String(mc.topic) + "/cmd/power";
+    d["val_tpl"] = "{{ value_json.power }}";
+    d["pl_on"] = "ON";
+    d["pl_off"] = "OFF";
+    d["ic"] = "mdi:power";
+    pubDisc("switch", "power", d);
+  }
   { // switch: веб-интерфейс и API
     JsonDocument d;
     addCommon(d, "vent_web", "Веб-интерфейс");
@@ -268,7 +278,7 @@ static void sendDiscovery() {
     d["temp_stat_tpl"] = "{{ value_json.supply_setpoint }}";
     d["temp_cmd_t"] = String(mc.topic) + "/cmd/setpoint";
     d["curr_temp_t"] = stateTopic;
-    d["curr_temp_tpl"] = "{{ value_json.supply_temp }}";
+    d["curr_temp_tpl"] = "{{ value_json.outlet_temp }}";   // в UI/Alice показываем выход
     d["min_temp"] = 5;
     d["max_temp"] = 35;
     d["temp_step"] = 0.5;
@@ -314,6 +324,7 @@ static void publishState() {
 
   d["supply_setpoint"] = sp;
   d["web_enabled"] = onOff(cfg.web_enabled);
+  d["power"] = onOff(mode != MODE_OFF);
   d["climate_mode"] = mode == MODE_OFF ? "off" : mode == MODE_MANUAL ? "fan_only" : (automationForceHeatOn() ? "heat" : "auto");
   d["climate_action"] = heaterGet() > 0 ? "heating" : (mode == MODE_OFF ? "off" : (fanGet() > 0 ? "fan" : "idle"));
   d["fan"] = fanGet();
@@ -387,6 +398,19 @@ static void onCommand(char* topic, byte* payload, unsigned int len) {
     else if (strcmp(msg, "auto") == 0) { automationForceHeat(false); automationSetMode(MODE_AUTO); }
     else if (strcmp(msg, "heat") == 0) { automationSetMode(MODE_AUTO); automationForceHeat(true); }
     else if (strcmp(msg, "fan_only") == 0) { automationForceHeat(false); automationSetMode(MODE_MANUAL); }
+  } else if (strcmp(suffix, "power") == 0) {
+    // Вкл -> AUTO (разрешён только после выключения), Выкл -> OFF
+    if (strcmp(msg, "ON") == 0) {
+      uint8_t m;
+      settingsLock();
+      m = cfg.mode;
+      settingsUnlock();
+      automationForceHeat(false);
+      if (m == MODE_OFF) automationSetMode(MODE_AUTO);
+    } else if (strcmp(msg, "OFF") == 0) {
+      automationForceHeat(false);
+      automationSetMode(MODE_OFF);
+    }
   } else if (strcmp(suffix, "setpoint") == 0) {
     settingsLock();
     cfg.supply_setpoint = constrain(atof(msg), -30.0f, 50.0f);
