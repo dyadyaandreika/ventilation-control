@@ -295,6 +295,16 @@ static void sendDiscovery() {
     d["dev_cla"] = "restart";
     pubDisc("button", "reboot", d);
   }
+  // снятые с публикации сущности: пустой retained на config-топик = HA удалит их
+  {
+    String base = String(mc.discovery) + "/";
+    const char* removed[] = {
+      "sensor/vent_mode/config",               // текстовый дубликат режима
+      "binary_sensor/vent_limit_open/config",  // концевики — достаточно «Клапан»
+      "binary_sensor/vent_limit_closed/config",
+    };
+    for (const char* t : removed) mqtt.publish((base + t).c_str(), "", true);
+  }
   LOGD("MQTT: discovery отправлен (%s/...)", mc.discovery);
 }
 
@@ -428,7 +438,7 @@ static void onCommand(char* topic, byte* payload, unsigned int len) {
 void mqttInit() {
   loadCfg(mc);
   buildTopics();
-  mqtt.setBufferSize(1024);
+  mqtt.setBufferSize(2048);   // climate-конфиг с Jinja-шаблонами > 1024 — publish молча отклонялся
   mqtt.setCallback(onCommand);
   mqtt.setKeepAlive(30);
   LOGI("MQTT: %s:%u, топик '%s'%s", mc.server, mc.port, mc.topic, mc.enabled ? "" : " (выключен)");
