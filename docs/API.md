@@ -231,9 +231,10 @@ curl -X POST http://<device-ip>/api/cmd -H "Content-Type: application/json" -d '
 | `ventilation/cmd/api_control` | → устройство | `ON` / `OFF` — команды и редактирование по сети |
 | `ventilation/cmd/reboot` | → устройство | `PRESS` |
 
-Discovery: `homeassistant/<component>/vent_<id>/config` — 22 сущности устройства «Вентиляция»
-(sensor ×8, binary_sensor ×8, number, select ×2, switch ×2, climate, button).
+Discovery: `homeassistant/<component>/vent_<id>/config` — 25 сущностей устройства «Вентиляция»
+(sensor ×8, binary_sensor ×10, number, select ×2, switch ×3, climate, button).
 Состояние публикуется не чаще раза в минуту и немедленно при любом изменении; `expire_after` = 3 интервала.
+Текущая температура climate — датчик выхода (фолбэк на приток); режим представлен только select-ом (без текстового дубликата).
 
 ---
 

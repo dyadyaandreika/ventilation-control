@@ -131,17 +131,33 @@ void settingsDefaults(Settings& s) {
   s.vreg_alarm_enabled = true;
   s.vreg_alarm_temp = 60.0f;
   s.notify_purge = true;
+  s.season_stab_s = 180;
+  s.update_check_enabled = false;
+  s.update_url[0] = '\0';
+  s.update_interval_min = 60;
+  s.notify_update = true;
 }
 
 void settingsInit() {
-  settingsDefaults(cfg);
+  Settings def;
+  settingsDefaults(def);
+  cfg = def;
   prefs.begin(NVS_NS, true);
-  // читаем поверх дефолтов: blob меньшего размера (старая версия прошивки)
-  // сохраняет свои поля, новые поля остаются со значениями по умолчанию
   size_t len = prefs.getBytes(NVS_KEY, &cfg, sizeof(cfg));
   prefs.end();
   if (len < sizeof(uint16_t) || cfg.version != SETTINGS_VERSION) {
-    settingsDefaults(cfg);
+    cfg = def;
+  } else if (len < sizeof(cfg)) {
+    // getBytes зануляет всё после записанных len байт; поля, добавленные в конец
+    // структуры новыми прошивками, теряют дефолт (становятся 0). Возвращаем хвост
+    // из def — сохранённые поля идут подряд в начале blob и остаются как есть.
+    memcpy((uint8_t*)&cfg + len, (uint8_t*)&def + len, sizeof(cfg) - len);
+    settingsSave();
+  }
+  // разовая починка полей, уже успевших сохраниться занулёнными битой миграцией
+  if (cfg.season_stab_s < 30) {
+    cfg.season_stab_s = def.season_stab_s;
+    settingsSave();
   }
   // миграция: старые ролевые поля -> bind_role (ром, если известен, уже в sensor_rom)
   bool anyBind = cfg.bind_role[0] || cfg.bind_role[1] || cfg.bind_role[2];

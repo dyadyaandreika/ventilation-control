@@ -177,7 +177,7 @@ static void sendDiscovery() {
   discSensor("supply_temp", "Приток температура", "{{ value_json.supply_temp }}", "temperature", "°C", nullptr);
   discSensor("outlet_temp", "Выход температура", "{{ value_json.outlet_temp }}", "temperature", "°C", nullptr);
   discSensor("fan", "Вентилятор скорость", "{{ value_json.fan }}", nullptr, "%", "mdi:fan");
-  discSensor("mode", "Режим", "{{ value_json.mode }}", nullptr, nullptr, "mdi:hvac");
+  // режим — только select (текстовый sensor-дубликат убран)
   discSensor("damper", "Клапан", "{{ value_json.damper_state }}", nullptr, nullptr, "mdi:valve");
   discSensor("heat", "Нагрев ступени", "{{ value_json.heat_stages }}", nullptr, nullptr, "mdi:radiator");
   discSensor("heat_blocked", "Нагрев блокировка", "{{ value_json.heat_blocked }}", nullptr, nullptr, "mdi:alert");
@@ -186,15 +186,13 @@ static void sendDiscovery() {
 
   discBinary("damper_fault", "Клапан авария", "{{ value_json.damper_fault }}", "problem");
   discBinary("overheat", "Перегрев", "{{ value_json.overheat }}", "heat");
-  discBinary("limit_open", "Концевик открыт", "{{ value_json.limit_open }}", "opening");
-  discBinary("limit_closed", "Концевик закрыт", "{{ value_json.limit_closed }}", "opening");
   discBinary("runon", "Выбег вентилятора", "{{ value_json.runon }}", "running");
   discBinary("freeze", "Замораживание выхода", "{{ value_json.freeze }}", "cold");
   discBinary("stuck", "Залипшее реле нагрева", "{{ value_json.stuck }}", "problem");
   discBinary("filter", "Замена фильтра", "{{ value_json.filter_due }}", "problem");
   discBinary("winter", "Зимний сезон", "{{ value_json.winter }}", nullptr);
   discBinary("purge", "Продувка нагревателя", "{{ value_json.purge }}", "running");
-  discBinary("outlet_hold", "Пауза нагрева (полоса выхода)", "{{ value_json.outlet_hold }}", nullptr);
+  discBinary("outlet_hold", "Нагрев приостановлен (выход нагрет)", "{{ value_json.outlet_hold }}", nullptr);
   discBinary("vreg_hot", "Перегрев стабилизатора", "{{ value_json.vreg_hot }}", "heat");
 
   { // number: скорость вентилятора
@@ -278,7 +276,10 @@ static void sendDiscovery() {
     d["temp_stat_tpl"] = "{{ value_json.supply_setpoint }}";
     d["temp_cmd_t"] = String(mc.topic) + "/cmd/setpoint";
     d["curr_temp_t"] = stateTopic;
-    d["curr_temp_tpl"] = "{{ value_json.outlet_temp }}";   // в UI/Alice показываем выход
+    // в UI/Alice показываем выход; если он не опубликован — фолбэк на приток,
+    // иначе yaha/HA теряет климат-сущность как невалидную
+    d["curr_temp_tpl"] = "{% if value_json.outlet_temp is defined %}{{ value_json.outlet_temp }}"
+                         "{% elif value_json.supply_temp is defined %}{{ value_json.supply_temp }}{% endif %}";
     d["min_temp"] = 5;
     d["max_temp"] = 35;
     d["temp_step"] = 0.5;

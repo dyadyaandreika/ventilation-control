@@ -18,6 +18,7 @@
 #include "gotify.h"
 #include "stats.h"
 #include "history.h"
+#include "update_check.h"
 #include <math.h>
 #include <WebServer.h>
 #include <WiFi.h>
@@ -105,6 +106,9 @@ static void handleStatus() {
   }
   doc["outletHold"] = automationOutletHold();
   doc["vregHot"] = automationVregHot();
+  doc["updateAvail"] = updateAvailable();
+  doc["updateServer"] = updateServerVersion();
+  doc["updateServerBuild"] = updateServerBuild();
   doc["winter"] = automationWinterActive();
   {
     uint8_t sm;
@@ -226,6 +230,11 @@ static void handleSettingsGet() {
   doc["vreg_alarm_enabled"] = cfg.vreg_alarm_enabled;
   doc["vreg_alarm_temp"] = cfg.vreg_alarm_temp;
   doc["notify_purge"] = cfg.notify_purge;
+  doc["season_stab_s"] = cfg.season_stab_s;
+  doc["update_check_enabled"] = cfg.update_check_enabled;
+  doc["update_url"] = cfg.update_url;
+  doc["update_interval_min"] = cfg.update_interval_min;
+  doc["notify_update"] = cfg.notify_update;
   doc["sensor_role0"] = cfg.bind_role[0];
   doc["sensor_role1"] = cfg.bind_role[1];
   doc["sensor_role2"] = cfg.bind_role[2];
@@ -372,6 +381,11 @@ static void handleSettingsPost() {
   putBool("vreg_alarm_enabled", cfg.vreg_alarm_enabled);
   putFloat("vreg_alarm_temp", cfg.vreg_alarm_temp, 30.0f, 120.0f);
   putBool("notify_purge", cfg.notify_purge);
+  putU16("season_stab_s", cfg.season_stab_s, 30, 900);
+  putBool("update_check_enabled", cfg.update_check_enabled);
+  putStr("update_url", cfg.update_url, sizeof(cfg.update_url));
+  putU16("update_interval_min", cfg.update_interval_min, 5, 1440);
+  putBool("notify_update", cfg.notify_update);
   for (int i = 0; i < RELAY_COUNT; i++) {
     char key[16];
     snprintf(key, sizeof(key), "relay_role%d", i);
@@ -605,6 +619,26 @@ static void handleCmd() {
   } else if (strcmp(cmd, "reset_reboots") == 0) {
     statsResetReboots();
     server.send(200, "application/json", "{\"success\":true}");
+  } else if (strcmp(cmd, "update_check") == 0) {
+    bool found = updateCheckNow();
+    JsonDocument resp;
+    resp["success"] = true;
+    resp["available"] = found;
+    resp["server"] = updateServerVersion();
+    resp["build"] = updateServerBuild();
+    String out;
+    serializeJson(resp, out);
+    server.send(200, "application/json", out);
+  } else if (strcmp(cmd, "update_flash") == 0) {
+    if (!updateAvailable() || !updateServerBuild()) {
+      server.send(200, "application/json", "{\"success\":false,\"error\":\"нет новой версии — сначала проверка\"}");
+    } else {
+      server.send(200, "application/json", "{\"success\":true,\"message\":\"загрузка прошивки с сервера\"}");
+      delay(300);
+      if (!updateFlashFromServer()) {
+        LOGE("Обновление с сервера не удалось");
+      }
+    }
   } else if (strcmp(cmd, "factory_reset") == 0) {
     LOGW("Сброс настроек к заводским");
     settingsFactoryReset();

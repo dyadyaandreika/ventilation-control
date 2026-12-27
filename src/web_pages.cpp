@@ -39,6 +39,7 @@ body.terminal .ota-progress { background:#222; border-radius:0; }
 body.terminal .ota-progress-bar { background:#ddd; }
 body.terminal .footer a { color:#fff; }
 body.terminal .footer button { background:#000; border:1px solid #999; color:#ddd; border-radius:0; font-family:inherit; }
+body.terminal .footer button.secondary { background:#000; border:1px solid #999; color:#ddd; }
 body.terminal .row label { color:#ccc; }
 body.terminal .row input[type=text],body.terminal .row input[type=password],body.terminal .row input[type=number],body.terminal .row select { background:#000; border:1px solid #777; color:#fff; border-radius:0; font-family:inherit; }
 body.terminal .row input[type=checkbox] { accent-color:#fff; }
@@ -106,6 +107,7 @@ body.light .ota-progress { background:#e0e0e0; border-radius:5px; }
 body.light .ota-progress-bar { background:#4caf50; }
 body.light .footer a { color:#1565c0; }
 body.light .footer button { background:#fff; border:1px solid #ccc; color:#666; border-radius:6px; }
+body.light .footer button.secondary { background:#f5f5f5; color:#333; border:1px solid #ccc; }
 body.light .row label { color:#444; }
 body.light .row input[type=text],body.light .row input[type=password],body.light .row input[type=number],body.light .row select { background:#fff; border:1px solid #ccc; color:#1a1a1a; border-radius:6px; }
 body.light .row input[type=checkbox] { accent-color:#4caf50; }
@@ -168,6 +170,7 @@ body.dark .ota-progress { background:rgba(255,255,255,0.08); }
 body.dark .ota-progress-bar { background:linear-gradient(90deg,#4f8fd8,#67d4a4); }
 body.dark .footer a { color:#8fc1ea; }
 body.dark .footer button { background:rgba(224,86,86,0.15); border:1px solid rgba(224,86,86,0.4); color:#e89b9b; border-radius:10px; }
+body.dark .footer button.secondary { background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.15); color:#c2d0dd; }
 body.dark .row label { color:#c2d0dd; }
 body.dark .row input[type=text],body.dark .row input[type=password],body.dark .row input[type=number],body.dark .row select,body.dark .sched-times input,body.dark .sched-times select { background:rgba(12,18,26,0.7); border:1px solid rgba(255,255,255,0.14); color:#e6eef6; border-radius:8px; }
 body.dark .row input[type=checkbox] { accent-color:#67d4a4; }
@@ -274,6 +277,7 @@ input[type=range] { width:100%; accent-color:#00ff88; }
 .footer { margin-top:12px; font-size:12px; color:#8888aa; }
 .footer a { color:#00ff88; text-decoration:none; font-weight:bold; }
 .footer button { background:#ff444433; border:1px solid #ff4444; color:#ff8888; padding:4px 12px; border-radius:6px; cursor:pointer; margin-left:10px; }
+.footer button.secondary { background:#00ff8833; border:1px solid #00ff88; color:#00ff88; }
 </style>
 <style>__TERMINAL_CSS__</style>
 </head>
@@ -332,7 +336,7 @@ IP: <span id='ip'>__IP__</span> | <span id='time'>--</span> <span id='ntp' class
 <div class='ota-progress' id='otaProg'><div class='ota-progress-bar' id='otaBar'></div></div>
 <div class='ota-message' id='otaMsg'>Выберите файл прошивки</div>
 </div>
-<div class='footer'><a href='/settings'><span class='em'>⚙️</span><span class='asc'>[CFG]</span> Настройки</a> | <a href='/log'><span class='em'>📝</span><span class='asc'>[LOG]</span> Журнал</a><button onclick='reboot()'>Перезагрузка</button></div>
+<div class='footer'><button class='secondary' onclick="location.href='/settings'"><span class='em'>⚙️</span><span class='asc'>[CFG]</span> Настройки</button><button class='secondary' onclick="location.href='/log'"><span class='em'>📝</span><span class='asc'>[LOG]</span> Журнал</button><button class='danger' onclick='reboot()'>Перезагрузка</button></div>
 </div>
 <script>
 let relayState=[false,false,false,false];
@@ -565,36 +569,43 @@ a.back { color:#00ff88; text-decoration:none; font-size:13px; }
 <div class='row'><label>Сезонный режим</label><select id='season_mode'><option value='0'>Авто (по притоку)</option><option value='1'>Зима</option><option value='2'>Лето</option></select></div>
 <div class='row'><label>Входить в зиму при притоке ≤, °C</label><input type='number' step='0.5' id='winter_on_temp' min='-30' max='30'></div>
 <div class='row'><label>Переходить в лето при притоке ≥, °C</label><input type='number' step='0.5' id='winter_off_temp' min='-30' max='30'></div>
+<div class='row'><label>Стабилизация притока перед оценкой, с</label><input type='number' id='season_stab_s' min='30' max='900'></div>
 <div class='row'><label>Текущий сезон</label><span id='seasonNow'>-</span></div>
-<div class='hint'>Летом нагрев полностью запрещён (кроме сервисного обхода). Автопереключение оценивается только при работающем вентиляторе: после стоянки датчик притока показывает тепло помещения.</div>
+<div class='hint'>Летом нагрев полностью запрещён (кроме сервисного обхода). Автопереключение оценивается только при работающем вентиляторе и не раньше, чем приток «продержится» на месте время стабилизации: сразу после пуска и после стоянки датчик у клапана показывает тепло помещения, а не улицу.</div>
 </div>
 
-<div class='group'><h2><span class='em'>🤖</span><span class='asc'>[AUTO]</span> Автоматика</h2>
-<div class='row'><label>Скорость вентилятора в AUTO, %</label><input type='number' id='auto_fan_speed' min='0' max='100'></div>
-<div class='row'><label>Порог начала нагрева (приток ниже), °C</label><input type='number' step='0.5' id='heat_min_temp'></div>
+<div class='group'><h2><span class='em'>🤖</span><span class='asc'>[AUTO]</span> Автоматика (режим AUTO)</h2>
+<div class='row'><label>Скорость вентилятора, %</label><input type='number' id='auto_fan_speed' min='0' max='100'></div>
 <div class='row'><label>Уставка температуры притока, °C</label><input type='number' step='0.5' id='supply_setpoint'></div>
-<div class='row'><label>Гистерезис, °C</label><input type='number' step='0.5' id='hysteresis'></div>
+<div class='row'><label>Порог начала нагрева (приток ниже), °C</label><input type='number' step='0.5' id='heat_min_temp'></div>
+<div class='row'><label>Гистерезис ступеней, °C</label><input type='number' step='0.5' id='hysteresis'></div>
 <div class='row'><label>Порог 2-й ступени ниже 1-й, °C</label><input type='number' step='0.5' id='stage2_delta'></div>
+<div class='row'><label>Погодозависимая уставка</label><input type='checkbox' id='weather_enabled'></div>
+<div class='row'><label>Коэффициент кривой (0–3)</label><input type='number' step='0.1' id='weather_k' min='0' max='3'></div>
+<div class='row'><label>Термостат выхода (анти-перегрев)</label><input type='checkbox' id='outlet_control_enabled'></div>
+<div class='row'><label>Возобновить нагрев при выходе ниже, °C</label><input type='number' step='0.5' id='outlet_min_temp' min='-30' max='90'></div>
+<div class='row'><label>Отключить нагрев при выходе выше, °C</label><input type='number' step='0.5' id='outlet_max_temp' min='-30' max='90'></div>
+<div class='hint'>Как считает AUTO: вентилятор на заданной скорости, клапан открыт. Нагрев стартует, когда приток опускается ниже порога начала, и ступенями держит уставку: ступень 1 — при (уставка − гистерезис), ступень 2 — ещё на «порог 2-й ступени» ниже. Погодная кривая: цель = уставка + k·(уставка − приток), в пределах [−10; +15]°C от уставки. Термостат выхода: если на выходе стало жарко (≥ верхнего порога) — нагрев паузится до остывания до нижнего; лечит перегрев даже на 1-й ступени.</div>
+</div>
+
+<div class='group'><h2><span class='em'>💨</span><span class='asc'>[PRG]</span> Продувка после нагрева</h2>
+<div class='row' id='rowRunon'><label id='lblRunon'>Длительность продувки, с</label><input type='number' id='fan_runon_s' min='0' max='600'></div>
+<div class='row'><label>Скорость вентилятора при продувке, %</label><input type='number' id='purge_fan_speed' min='10' max='100'></div>
+<div class='row'><label>Умная продувка (по остыванию выхода)</label><input type='checkbox' id='smart_purge_enabled' onchange='togglePurgeMode()'></div>
+<div class='row' id='rowDelta' style='display:none'><label>Остудить выход на, °C</label><input type='number' step='0.5' id='purge_delta_temp' min='1' max='30'></div>
+<div class='hint' id='purgeHint' style='display:none'>Умная продувка: завершение, когда выход остыл на указанную дельту (первая оценка не раньше 60 с — нагреватель остывает инерционно). Не остыл за «макс. время» → считается, что реле залипло: авария и постоянный обдув. Если нагреватель физически не грел (выход ≈ приток) — обычная продувка по времени.</div>
+<div class='hint'>После выключения нагрева вентилятор обязательно продолжает продуть ТЭН на скорости продувки с открытым клапаном; только потом система останавливается и закрывает клапан.</div>
+</div>
+
+<div class='group'><h2><span class='em'>🛡️</span><span class='asc'>[SEC]</span> Защиты и сервис</h2>
 <div class='row'><label>Предел перегрева выхода, °C</label><input type='number' step='0.5' id='overheat_limit'></div>
-<div class='row' id='rowRunon'><label id='lblRunon'>Выбег вентилятора после нагрева, с</label><input type='number' id='fan_runon_s' min='0' max='600'></div>
-<div class='row'><label>Скорость при продувке, %</label><input type='number' id='purge_fan_speed' min='10' max='100'></div>
-<div class='row'><label>Умная продувка (по дельте выхода)</label><input type='checkbox' id='smart_purge_enabled' onchange='togglePurgeMode()'></div>
-<div class='row' id='rowDelta' style='display:none'><label>Остудить выход за продувку, °C</label><input type='number' step='0.5' id='purge_delta_temp' min='1' max='30'></div>
-<div class='hint' id='purgeHint' style='display:none'>Умная продувка: финиш, когда выход остыл на дельту (оценка не раньше 60 с — инертность). Не остыл за «макс. время» → залипание реле и постоянный обдув. Если нагреватель физически не грел (выход ≈ приток) — обычная продувка по времени.</div>
-<div class='row'><label>Динамический режим (полоса на выходе)</label><input type='checkbox' id='outlet_control_enabled'></div>
-<div class='row'><label>Выход ниже — нагрев вкл, °C</label><input type='number' step='0.5' id='outlet_min_temp' min='-30' max='90'></div>
-<div class='row'><label>Выход выше — нагрев выкл, °C</label><input type='number' step='0.5' id='outlet_max_temp' min='-30' max='90'></div>
-<div class='hint'>Динамический режим: при достижении максимума на выходе нагрев отключается и ждёт остывания до минимума (анти-перегрев даже на 1-й ступени). Скорость продувки — вентилятор при охлаждении нагревателя после выключения.</div>
-<div class='row' id='bypassRow'><label>Сервисный обход блокировок</label><input type='checkbox' id='service_bypass' onchange='bypassMark()'></div>
-<div class='row'><label>Восстанавливать состояние после перезагрузки</label><input type='checkbox' id='restore_state'></div>
+<div class='row'><label>Защита от замерзания (выход ниже порога)</label><input type='checkbox' id='freeze_enabled'></div>
+<div class='row'><label>Порог замерзания выхода, °C</label><input type='number' step='0.5' id='freeze_limit' min='-30' max='30'></div>
 <div class='row'><label>Детекция залипшего реле нагрева</label><input type='checkbox' id='stuck_detect_enabled'></div>
-<div class='row'><label>Защита от замораживания выхода</label><input type='checkbox' id='freeze_enabled'></div>
-<div class='row'><label>Порог замораживания выхода, °C</label><input type='number' step='0.5' id='freeze_limit' min='-30' max='30'></div>
-<div class='row'><label>Погодозависимая уставка (AUTO)</label><input type='checkbox' id='weather_enabled'></div>
-<div class='row'><label>Коэффициент кривой (0–3)*</label><input type='number' step='0.1' id='weather_k' min='0' max='3'></div>
-<div class='hint'>* Погодозависимая уставка: цель нагрева в AUTO = уставка + k·(уставка − tприток), ограничена ±[10;+15]°C. Действует только в AUTO при включённой опции.</div>
-<div class='hint' style='color:#ff8888'><span class='em'>⚠️</span><span class='asc'>[!]</span> Обход отключает защиты нагрева (обдув, перегрев, исправность датчиков). Включать только на время пусконаладки!</div>
-<div class='hint'>AUTO: вентилятор работает с заданной скоростью, клапан открыт. Нагрев начинается, когда приток опускается ниже «порога начала нагрева», и ступенями держит температуру на уставке. Ступень 1 включается ниже (уставка − гистерезис), ступень 2 — ещё ниже на «порог 2-й ступени». В MANUAL порог не действует.</div>
+<div class='row'><label>Восстанавливать состояние после перезагрузки</label><input type='checkbox' id='restore_state'></div>
+<div class='hint'>Перегрев: выход выше предела → нагрев отключён, защёлка до остывания на 2°. Замерзание: выход ниже порога → нагрев отключён, вентилятор продолжает обдув. Залипание: выход горячеет при выключенном нагреве (или не остывает за продувку) → обдув 100% до остывания. Все защёлки видны как аварии на дашборде и в HA.</div>
+<div class='row' id='bypassRow'><label>Сервисный обход блокировок</label><input type='checkbox' id='service_bypass' onchange='bypassMark()'></div>
+<div class='hint' style='color:#ff8888'><span class='em'>⚠️</span><span class='asc'>[!]</span> Временно отключает ВСЕ блокировки нагрева (обдув, датчики, перегрев, сезон) — для пусконаладки. Всегда выключайте после работ!</div>
 </div>
 
 <div class='group'><h2><span class='em'>🗓️</span><span class='asc'>[SCHED]</span> Расписание</h2>
@@ -636,6 +647,7 @@ a.back { color:#00ff88; text-decoration:none; font-size:13px; }
 <div class='row'><label>Загрузка устройства</label><input type='checkbox' id='notify_boot'></div>
 <div class='row'><label>Сеть (Wi-Fi/MQTT)</label><input type='checkbox' id='notify_net'></div>
 <div class='row'><label>Продувка вентилятора (старт/финиш)</label><input type='checkbox' id='notify_purge'></div>
+<div class='row'><label>Доступна новая прошивка</label><input type='checkbox' id='notify_update'></div>
 <div class='hint'>По умолчанию выключено. Токен создаётся в Gotify: Apps → Create Application. Очередь до 8 сообщений; при недоступности сервера сообщения теряются с записью в лог. Кнопка «Тестовое сообщение» отправляет пробное уведомление с сохранёнными настройками (работает даже при выключенных уведомлениях; сначала сохраните изменения).</div>
 </div>
 
@@ -648,6 +660,16 @@ a.back { color:#00ff88; text-decoration:none; font-size:13px; }
 <div class='row'><label>Веб-интерфейс и API</label><input type='checkbox' id='web_enabled'></div>
 <div class='hint'>Выключение отключает веб-интерфейс и API по сети. Включить обратно: меню LCD «Web» или MQTT-команда ventilation/cmd/web ON. OTA-обновление по сети (espota) продолжает работать.</div>
 <div class='hint'>Выбор темы применяется к обеим страницам после сохранения. Часы и дата показываются на главном экране LCD ~3 с с заданным периодом; блокирующие аварии важнее часов.</div>
+</div>
+
+<div class='group'><h2><span class='em'>🔄</span><span class='asc'>[UPD]</span> Обновления</h2>
+<div class='row'><label>Проверять обновления автоматически</label><input type='checkbox' id='update_check_enabled'></div>
+<div class='row'><label>URL версии на сервере</label><input type='text' id='update_url' maxlength='127' placeholder='http://сервер/ventilation/version.json'></div>
+<div class='row'><label>Интервал проверки, мин</label><input type='number' id='update_interval_min' min='5' max='1440'></div>
+<div class='row'><label>Проверка сейчас</label><button class='testbtn' onclick='updateCheck()'>Проверить</button></div>
+<div class='row'><label>Состояние</label><span id='updState'>не проверялось</span></div>
+<div class='row'><label>Прошить серверную версию</label><button class='testbtn' id='updFlashBtn' onclick='updateFlash()' style='display:none'>Скачать и прошить</button></div>
+<div class='hint'>Формат ответа сервера: JSON {"build":&lt;число&gt;, "version":"...", "url":".../firmware.bin", "notes":"..."} — поле build сравнивается с номером текущей сборки. Установка — только вручную (проверка и кнопка «Скачать и прошить»); после загрузки плата перезагрузится. Уведомление о новой версии — Gotify (тип «Обновление»), авария в списке и на экране.</div>
 </div>
 
 <div class='group'><h2><span class='em'>🔒</span><span class='asc'>[SEC]</span> Безопасность API</h2>
@@ -671,9 +693,9 @@ a.back { color:#00ff88; text-decoration:none; font-size:13px; }
 </div>
 <div id='toast'></div>
 <script>
-const STR=['wifi_ssid','wifi_pass','hostname','ap_ssid','ap_pass','ntp_server','timezone','syslog_ip','mqtt_server','mqtt_user','mqtt_pass','mqtt_topic','mqtt_discovery','gotify_server','gotify_token'];
-const NUM=['ntp_interval_min','syslog_port','damper_timeout_s','auto_fan_speed','fan_runon_s','heat_min_temp','supply_setpoint','hysteresis','stage2_delta','overheat_limit','mqtt_port','mqtt_interval_s','gotify_port','lcd_clock_period_s','sensor_offset0','sensor_offset1','sensor_offset2','lcd_backlight_timeout_s','freeze_limit','filter_hours_limit','weather_k','winter_on_temp','winter_off_temp','purge_fan_speed','outlet_min_temp','outlet_max_temp','purge_delta_temp','vreg_alarm_temp'];
-const BOOL=['lcd_enabled','sensors_enabled','syslog_enabled','serial_debug','service_bypass','mqtt_enabled','gotify_enabled','notify_alarms','notify_mode','notify_heat','notify_damper','notify_boot','notify_net','lcd_clock_enabled','restore_state','stuck_detect_enabled','freeze_enabled','weather_enabled','sched_enabled','web_enabled','api_control_enabled','outlet_control_enabled','smart_purge_enabled','vreg_alarm_enabled','notify_purge'];
+const STR=['wifi_ssid','wifi_pass','hostname','ap_ssid','ap_pass','ntp_server','timezone','syslog_ip','mqtt_server','mqtt_user','mqtt_pass','mqtt_topic','mqtt_discovery','gotify_server','gotify_token','update_url'];
+const NUM=['ntp_interval_min','syslog_port','damper_timeout_s','auto_fan_speed','fan_runon_s','heat_min_temp','supply_setpoint','hysteresis','stage2_delta','overheat_limit','mqtt_port','mqtt_interval_s','gotify_port','lcd_clock_period_s','sensor_offset0','sensor_offset1','sensor_offset2','lcd_backlight_timeout_s','freeze_limit','filter_hours_limit','weather_k','winter_on_temp','winter_off_temp','purge_fan_speed','outlet_min_temp','outlet_max_temp','purge_delta_temp','vreg_alarm_temp','season_stab_s','update_interval_min'];
+const BOOL=['lcd_enabled','sensors_enabled','syslog_enabled','serial_debug','service_bypass','mqtt_enabled','gotify_enabled','notify_alarms','notify_mode','notify_heat','notify_damper','notify_boot','notify_net','lcd_clock_enabled','restore_state','stuck_detect_enabled','freeze_enabled','weather_enabled','sched_enabled','web_enabled','api_control_enabled','outlet_control_enabled','smart_purge_enabled','vreg_alarm_enabled','notify_purge','update_check_enabled','notify_update'];
 function tok(){return localStorage.getItem('ventApiToken')||'';}
 function apiPost(url,body){
 return fetch(url,{method:'POST',headers:{'Content-Type':'application/json','X-API-Key':tok()},body:JSON.stringify(body)}).then(r=>{
@@ -742,8 +764,11 @@ else if(v=='2') document.body.classList.add('light');
 else if(v=='3') document.body.classList.add('dark');
 }
 function bypassMark(){const on=document.getElementById('service_bypass').checked;document.getElementById('bypassRow').className='row'+(on?' bypass-on':'');document.getElementById('bypassBanner').style.display=on?'block':'none';}
-function togglePurgeMode(){const s=document.getElementById('smart_purge_enabled').checked;document.getElementById('rowDelta').style.display=s?'flex':'none';document.getElementById('purgeHint').style.display=s?'block':'none';document.getElementById('lblRunon').textContent=s?'Макс. время продувки, с':'Выбег вентилятора после нагрева, с';}
+function togglePurgeMode(){const s=document.getElementById('smart_purge_enabled').checked;document.getElementById('rowDelta').style.display=s?'flex':'none';document.getElementById('purgeHint').style.display=s?'block':'none';document.getElementById('lblRunon').textContent=s?'Максимальное время продувки, с':'Длительность продувки, с';}
 function gotifyTest(){toast('Отправка теста...');post({cmd:'gotify_test'}).then(r=>r.json()).then(res=>{if(res.success)toast('Gotify: доставлено (HTTP 200)');else toast('Gotify: '+(res.error||'ошибка'),true);}).catch(()=>toast('Ошибка сети',true));}
+function renderUpd(avail,ver,build){const el=document.getElementById('updState');if(!el)return;el.textContent=avail?('доступна '+ver+' (build '+build+')'):(ver?('актуальная: '+ver):'нет данных — выполните проверку');const b=document.getElementById('updFlashBtn');if(b)b.style.display=avail?'inline-block':'none';}
+function updateCheck(){toast('Проверка сервера...');post({cmd:'update_check'}).then(r=>r.json()).then(res=>{renderUpd(res.available,res.server,res.build);toast(res.available?('Новая версия: '+res.server):'Обновлений нет');}).catch(()=>toast('Ошибка сети/сервера',true));}
+function updateFlash(){if(!confirm('Скачать прошивку с сервера и прошить? Плата перезагрузится после загрузки.'))return;post({cmd:'update_flash'}).then(r=>r.json()).then(res=>{toast(res.success?'Загрузка прошивки с сервера началась...':('Ошибка: '+(res.error||'нет новой версии')),res.success?false:true);}).catch(()=>toast('Ошибка сети',true));}
 function resetRebootCount(){post({cmd:'reset_reboots'}).then(()=>toast('Счётчик перезагрузок сброшен'));}
 function toast(t,err){const e=document.getElementById('toast');const T=document.body.classList.contains('terminal');e.textContent=t;e.style.background=T?(err?'#000':'#fff'):(err?'#ff4444':'#00ff88');e.style.color=T?(err?'#fff':'#000'):(err?'#fff':'#0a0a0a');e.style.border=T&&err?'1px solid #fff':'none';e.style.display='block';setTimeout(()=>e.style.display='none',3500);}
 function load(){
@@ -751,6 +776,7 @@ fetch('/api/status').then(r=>r.json()).then(d=>{
 buildDetList(d.det,d.temps,d.tempFound);
 document.getElementById('seasonNow').textContent=d.winter?('Зима'+(d.seasonMode===0?' (авто)':'')):('Лето'+(d.seasonMode===0?' (авто)':''));
 document.getElementById('rebootCount').textContent=d.reboots||0;
+renderUpd(d.updateAvail,d.updateServer,d.updateServerBuild);
 }).catch(()=>{});
 fetch('/api/settings').then(r=>r.json()).then(d=>{
 STR.forEach(k=>{if(d[k]!==undefined)document.getElementById(k).value=d[k];});

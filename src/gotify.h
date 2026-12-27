@@ -9,9 +9,10 @@ enum NotifyType : uint8_t {
   NOTIFY_DAMPER,       // состояния клапана
   NOTIFY_BOOT,         // загрузка устройства
   NOTIFY_NET,          // Wi-Fi / MQTT: потеря и восстановление
-  NOTIFY_PURGE         // продувка: старт/финиш, температуры
+  NOTIFY_PURGE,        // продувка: старт/финиш, температуры
+  NOTIFY_UPDATE        // доступна новая прошивка
 };
-#define NOTIFY_TYPES_COUNT 7
+#define NOTIFY_TYPES_COUNT 8
 
 void gotifyInit();
 void gotifyTick();

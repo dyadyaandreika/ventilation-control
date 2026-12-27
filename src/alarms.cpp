@@ -4,6 +4,7 @@
 #include "sensors.h"
 #include "damper.h"
 #include "automation.h"
+#include "update_check.h"
 #include "wifi_manager.h"
 #include "mqtt_ha.h"
 #include "timesync.h"
@@ -85,6 +86,9 @@ int alarmsCollect(AlarmItem* out, int maxItems) {
   if (automationVregHot()) {
     n = add(out, n, maxItems, AL_VREG_HOT, false, 0, "Перегрев стабилизатора — проверьте обдув блока");
   }
+  if (updateAvailable()) {
+    n = add(out, n, maxItems, AL_UPDATE, false, 0, "Доступна прошивка %s — установка в разделе Обновления", updateServerVersion());
+  }
 
   return n;
 }
@@ -108,6 +112,7 @@ const char* alarmLcdText(const AlarmItem& a) {
     case AL_GOTIFY_CFG:   return "GOTIFY NO CFG";
     case AL_FILTER:       return "FILTER SERVICE";
     case AL_VREG_HOT:     return "VREG HOT";
+    case AL_UPDATE:       return "FW UPDATE";
     default:              return "ERROR";
   }
 }

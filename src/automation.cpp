@@ -67,10 +67,15 @@ static unsigned long lastStuckSample = 0;
 void automationInit() {
   bool restore;
   settingsLock();
-  mode = cfg.mode;
   restore = cfg.restore_state;
   curWinter = cfg.season_winter;
+  // restore_state=выкл: стартуем в OFF, а не в прошлом режиме — «работа»
+  // после перезагрузки не восстанавливается совсем (cfg.mode синхронизируем,
+  // чтобы настройки/статус не показывали иллюзию включённого режима)
+  mode = restore ? cfg.mode : MODE_OFF;
+  if (!restore) cfg.mode = MODE_OFF;
   settingsUnlock();
+  if (!restore) settingsSave();
   damperInit();
   heaterInit();
   if (restore && mode == MODE_MANUAL) {
@@ -233,11 +238,23 @@ void automationTick() {
   bool outletOk = outletIdx >= 0 && sensorPresent(outletIdx);
 
   // ===== Зима/Лето =====
-  // Авто-решение по притоку достоверно только при работающем вентиляторе:
-  // после стоянки датчик у клапана показывает тепло помещения
+  // Авто-решение достоверно только при работающем вентиляторе И после
+  // стабилизации показаний (season_stab_s): сразу после пуска поток ещё прогрет
+  // остаточным теплом помещения/корпуса, а после стоянки датчик врёт в другую сторону
+  static bool fanWasOn = false;
+  static unsigned long fanOnSince = 0;
+  bool fanOn = fanGet() > 0;
+  if (fanOn && !fanWasOn) fanOnSince = millis();
+  fanWasOn = fanOn;
+  uint16_t stabS;
+  settingsLock();
+  stabS = cfg.season_stab_s;
+  settingsUnlock();
   if (seasonMode == 1) curWinter = true;
   else if (seasonMode == 2) curWinter = false;
-  else if (supplyOk && fanGet() > 0) {
+  // не оценивать при нагреве/продувке: поток прогрет остаточным теплом
+  else if (supplyOk && fanOn && !purgePending && heaterGet() == 0 &&
+           (millis() - fanOnSince) >= (unsigned long)stabS * 1000UL) {
     float t = sensorTemp(supplyIdx);
     bool wantW = curWinter;
     if (!curWinter && t <= wOn) wantW = true;

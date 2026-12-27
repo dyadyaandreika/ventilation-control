@@ -62,6 +62,7 @@ env.Append(CPPDEFINES=[
     ("FW_VERSION", '\\"%s\\"' % full),
     ("FW_VERSION_SHORT", '\\"%s\\"' % short),
     ("FW_BUILD_TS", '\\"%s\\"' % ts),
+    ("FW_BUILD_NUM", "%d" % NEXT_NUM),
 ])
 
 _persist_build_number()

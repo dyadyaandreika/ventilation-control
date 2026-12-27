@@ -11,6 +11,7 @@
 #include "damper.h"
 #include "heater.h"
 #include "alarms.h"
+#include "update_check.h"
 #include "timesync.h"
 #include <Wire.h>
 #include <WiFi.h>
@@ -279,7 +280,7 @@ static void showErrors() {
 
 // Info: страницы IP/FW, UPTIME, BUILD — вращение листает, клик/длинное выход
 static void showInfo() {
-  const int PAGES = 3;
+  const int PAGES = 4;
   int page = 0;
   auto draw = [&]() {
     lcd->clear();
@@ -297,12 +298,21 @@ static void showInfo() {
       snprintf(buf, sizeof(buf), "%lud %02lu:%02lu:%02lu",
                s / 86400, (s % 86400) / 3600, (s % 3600) / 60, s % 60);
       lcd->print(buf);
-    } else {
+    } else if (page == 2) {
       lcd->print("BUILD");
       lcd->setCursor(0, 1);
       char buf[17];
       strlcpy(buf, FW_BUILD_TS, sizeof(buf));
       lcd->print(buf);
+    } else {
+      // страница обновлений
+      if (updateAvailable()) {
+        lcd->print("* UPDATE READY *");
+        lcd->setCursor(0, 1);
+        lcd->print(updateServerVersion());
+      } else {
+        lcd->print("UPDATE: latest");
+      }
     }
   };
   draw();

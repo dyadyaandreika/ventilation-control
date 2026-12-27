@@ -42,6 +42,7 @@ static void loadCfg(GotifyCfg& d) {
   d.types[NOTIFY_BOOT] = cfg.notify_boot;
   d.types[NOTIFY_NET] = cfg.notify_net;
   d.types[NOTIFY_PURGE] = cfg.notify_purge;
+  d.types[NOTIFY_UPDATE] = cfg.notify_update;
   settingsUnlock();
 }
 

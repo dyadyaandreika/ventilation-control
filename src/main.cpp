@@ -18,6 +18,7 @@
 #include "gotify.h"
 #include "stats.h"
 #include "history.h"
+#include "update_check.h"
 
 #ifndef FW_VERSION
 #define FW_VERSION "dev"
@@ -38,6 +39,7 @@ static void taskCore0(void* pvParameters) {
     webTick();
     mqttTick();
     gotifyTick();
+    updateTick();
 
     bool verbose;
     uint8_t mode;
@@ -100,6 +102,7 @@ void setup() {
   automationInit();
   mqttInit();
   gotifyInit();
+  updateInit();
   gotifyNotify(NOTIFY_BOOT, 5, "Вентиляция запущена", "FW %s, %s", FW_VERSION, wifiStatusText().c_str());
 
   xTaskCreatePinnedToCore(taskCore0, "Core0_Task", 16000, NULL, 1, &taskCore0Handle, 0);

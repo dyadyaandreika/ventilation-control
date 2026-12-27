@@ -16,7 +16,8 @@ enum AlarmCode : uint8_t {
   AL_NTP_NONE,
   AL_GOTIFY_CFG,
   AL_FILTER,
-  AL_VREG_HOT
+  AL_VREG_HOT,
+  AL_UPDATE
 };
 
 struct AlarmItem {

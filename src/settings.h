@@ -130,6 +130,12 @@ struct Settings {
   bool vreg_alarm_enabled;         // уведомление о перегреве стабилизатора
   float vreg_alarm_temp;           // порог перегрева стабилизатора, °C
   bool notify_purge;               // тип уведомления: продувка вентилятора
+  uint16_t season_stab_s;          // стабилизация притока перед авто-решением сезона, с
+  // Обновления: сервер с JSON {build, version, url, notes}
+  bool update_check_enabled;
+  char update_url[128];
+  uint16_t update_interval_min;
+  bool notify_update;
 };
 
 extern Settings cfg;
