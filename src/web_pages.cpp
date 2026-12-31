@@ -280,6 +280,8 @@ input[type=range] { width:100%; accent-color:#00ff88; }
 .footer button.secondary { background:#00ff8833; border:1px solid #00ff88; color:#00ff88; }
 </style>
 <style>__TERMINAL_CSS__</style>
+<style>__LIGHT_CSS__</style>
+<style>__DARK_CSS__</style>
 </head>
 <body class='__THEME__'>
 <div class='container'>
@@ -312,8 +314,8 @@ IP: <span id='ip'>__IP__</span> | <span id='time'>--</span> <span id='ntp' class
 </div>
 <div class='mode-row'>
 <button class='mode-btn' id='sm0' onclick='setSeason(0)'>Сезон: Авто</button>
-<button class='mode-btn' id='sm1' onclick='setSeason(1)'>❄️ Зима</button>
-<button class='mode-btn' id='sm2' onclick='setSeason(2)'>☀️ Лето</button>
+<button class='mode-btn' id='sm1' onclick='setSeason(1)'><span class='em'>❄️</span><span class='asc'>[W]</span> Зима</button>
+<button class='mode-btn' id='sm2' onclick='setSeason(2)'><span class='em'>☀️</span><span class='asc'>[S]</span> Лето</button>
 </div>
 <div class='season-line'>Активный сезон: <span id='seasonState'>-</span> <span id='purgeBadge' class='badge ok' style='display:none'>продувка…</span></div>
 <div class='proc-grid'>
@@ -510,6 +512,8 @@ h1 { font-size:20px; border-bottom:2px solid #00ff8844; padding-bottom:12px; mar
 a.back { color:#00ff88; text-decoration:none; font-size:13px; }
 </style>
 <style>__TERMINAL_CSS__</style>
+<style>__LIGHT_CSS__</style>
+<style>__DARK_CSS__</style>
 </head>
 <body class='__THEME__'>
 <div class='container'>
@@ -852,6 +856,8 @@ a.back { color:#00ff88; text-decoration:none; font-size:13px; }
 .log-WARN { color:#ffaa00; }
 </style>
 <style>__TERMINAL_CSS__</style>
+<style>__LIGHT_CSS__</style>
+<style>__DARK_CSS__</style>
 </head>
 <body class='__THEME__'>
 <div class='container'>

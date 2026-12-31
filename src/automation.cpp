@@ -100,6 +100,16 @@ void automationSetMode(uint8_t m) {
   if (m > MODE_AUTO) return;
   if (m == mode) return;
   if (m != MODE_AUTO) forceHeat = false;
+  // переход в MANUAL не должен останавливать систему: текущее состояние
+  // (вентилятор, клапан, ступени) принимается как ручные запросы —
+  // пользователь продолжает управлять тем, что уже работает
+  if (m == MODE_MANUAL) {
+    fanReq = fanGet();
+    int di = relayIndexByRole(RELAY_DAMPER);
+    damperReq = (di >= 0) ? relayGet(di) : (fanReq > 0);
+    heatReq = heaterGet();
+    markDirty();
+  }
   mode = m;
   settingsLock();
   cfg.mode = m;
@@ -487,16 +497,25 @@ void automationTick() {
     }
     if (finished) {
       purgePending = false;
-      fanTarget = 0;
-      damperTarget = false;
-      if (mode == MODE_MANUAL && (fanReq != 0 || damperReq)) { fanReq = 0; damperReq = false; markDirty(); }
-      LOGI("Продувка завершена, клапан закрывается");
+      if (mode == MODE_MANUAL) {
+        // ручной режим: возвращаем систему к запросу пользователя —
+        // если вентилятор был включён, он продолжает работать
+        fanTarget = fanReq;
+        damperTarget = damperReq;
+        LOGI("Продувка завершена (ручной режим — по запросу: fan=%d%%)", fanReq);
+      } else {
+        fanTarget = 0;
+        damperTarget = false;
+        LOGI("Продувка завершена, клапан закрывается");
+      }
       char tbuf[64];
       tempsShort(tbuf, sizeof(tbuf));
       gotifyNotify(NOTIFY_PURGE, 3, "Продувка завершена", "Выход %.1f°C%s",
                    outletOk ? sensorTemp(outletIdx) : 0.0f, tbuf);
     }
-  } else if (heatWasOn && wantStop) {
+  } else if (heatWasOn && (wantStop || (mode == MODE_MANUAL && heatTarget == 0))) {
+    // продувка при остановке ИЛИ при выключении нагрева в ручном режиме
+    // (вентилятор при этом сохраняется, см. завершение продувки)
     heatWasOn = false;
     purgePending = true;
     purgeStart = millis();
@@ -507,7 +526,8 @@ void automationTick() {
     purgeHot = outletOk && supplyOk &&
                (sensorTemp(outletIdx) > sensorTemp(supplyIdx) + 4.0f);
     heatTarget = 0;
-    fanTarget = purgeSp;
+    // если вентилятор уже крутит сильнее скорости продувки — не занижаем
+    fanTarget = (fanTarget > (int)purgeSp) ? fanTarget : (int)purgeSp;
     damperTarget = true;
     char tbuf[64];
     tempsShort(tbuf, sizeof(tbuf));

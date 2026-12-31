@@ -659,19 +659,12 @@ static void servePage(const char* page) {
   theme = cfg.ui_theme;
   settingsUnlock();
   String html = FPSTR(page);
-  if (theme == 1) {
-    html.replace("__THEME__", "terminal");
-    html.replace("__TERMINAL_CSS__", FPSTR(TERMINAL_CSS));
-  } else if (theme == 2) {
-    html.replace("__THEME__", "light");
-    html.replace("__TERMINAL_CSS__", FPSTR(LIGHT_CSS));
-  } else if (theme == 3) {
-    html.replace("__THEME__", "dark");
-    html.replace("__TERMINAL_CSS__", FPSTR(DARK_CSS));
-  } else {
-    html.replace("__THEME__", "");
-    html.replace("__TERMINAL_CSS__", "");
-  }
+  // все темы встраиваются всегда — предпросмотр в настройках переключает их
+  // простым class на body без перезагрузки страницы
+  html.replace("__TERMINAL_CSS__", FPSTR(TERMINAL_CSS));
+  html.replace("__LIGHT_CSS__", FPSTR(LIGHT_CSS));
+  html.replace("__DARK_CSS__", FPSTR(DARK_CSS));
+  html.replace("__THEME__", theme == 1 ? "terminal" : theme == 2 ? "light" : theme == 3 ? "dark" : "");
   html.replace("__IP__", wifiConnected() ? WiFi.localIP().toString() : WiFi.softAPIP().toString());
   server.send(200, "text/html", html);
 }
