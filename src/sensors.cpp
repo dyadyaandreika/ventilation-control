@@ -28,6 +28,7 @@ static uint8_t sensorErrorCount[MAX_SENSORS] = {0};
 static const uint8_t ERRORS_BEFORE_LOST = 6;
 static uint8_t sensorGoodCount[MAX_SENSORS] = {0};
 static const uint8_t GOOD_BEFORE_BACK = 2;
+static bool everFound[MAX_SENSORS] = {false};  // датчик хоть раз выходил на связь после загрузки
 static unsigned long lastLostNotify[MAX_SENSORS] = {0};
 static const unsigned long NOTIFY_THROTTLE_MS = 120000;
 // Если ВСЕ датчики молчат слишком долго — шина OneWire могла залипнуть
@@ -217,8 +218,12 @@ void sensorsTick() {
       anyValid = true;
       sensorGoodCount[i]++;
       if (!found[i] && sensorGoodCount[i] >= GOOD_BEFORE_BACK) {
-        LOGI("Датчик %d: восстановлен", i + 1);
-        gotifyNotify(NOTIFY_ALARMS, 4, "Датчик восстановлен", "Датчик температуры %d снова отвечает", i + 1);
+        if (everFound[i]) {
+          LOGI("Датчик %d: восстановлен", i + 1);
+          gotifyNotify(NOTIFY_ALARMS, 4, "Датчик восстановлен", "Датчик температуры %d снова отвечает", i + 1);
+        } else {
+          LOGI("Датчик %d: найден", i + 1);  // первичное обнаружение после старта — не «восстановление»
+        }
       }
 
       int slot = slotForDetected(i);
@@ -228,6 +233,7 @@ void sensorsTick() {
         if (sensorGoodCount[i] < GOOD_BEFORE_BACK) continue;  // возврат только после серии хороших
         temps[i] = v;
         found[i] = true;
+        everFound[i] = true;
         candValid[i] = false;
       } else if (fabsf(v - temps[i]) <= JUMP) {
         temps[i] = v;          // нормальное изменение — принимаем сразу, без сглаживания
